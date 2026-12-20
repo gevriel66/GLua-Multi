@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest an improvement or new feature for GLua Multi
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what is missing or awkward today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe how you would like it to work.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This request does not require DLL injection, process-memory access, cookie stealing, FPS unlockers or unlisted Fast Flags.
+          required: true
+        - label: I understand the maintainers may decline requests that are unsafe, unreliable or violate Roblox's Terms of Service.
+          required: true

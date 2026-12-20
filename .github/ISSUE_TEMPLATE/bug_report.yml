@@ -1,0 +1,84 @@
+name: Bug report
+description: Report a reproducible problem with GLua Multi
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve GLua Multi. Please **never** paste cookies, `accounts.json`,
+        `settings.json`, private server links, proxy credentials, webhook URLs or bot tokens.
+  - type: input
+    id: version
+    attributes:
+      label: GLua Multi version
+      description: Shown in the window subtitle or Tools → Copy diagnostics.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Feature area
+      options:
+        - Launching / Play Hub
+        - Accounts / cookies / import / vault
+        - Auto-rejoin / guards / watchdogs
+        - Window layout / Multi-View / window actions
+        - Graphics presets
+        - Server Radar
+        - Notifications / proxy / integrations
+        - Automation / hotkeys / macros
+        - Settings / UI / themes / languages
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (optional)
+      description: Paste the output of Tools → Copy diagnostics. It never includes cookies or private server links.
+      render: text
+  - type: dropdown
+    id: custom-client
+    attributes:
+      label: Client folder
+      options:
+        - Official Roblox install
+        - Separate/copied client folder
+        - Not sure
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed cookies, private server links and other secrets from this report.
+          required: true
+        - label: I understand that running multiple Roblox instances and automation may violate Roblox's Terms of Service.
+          required: true

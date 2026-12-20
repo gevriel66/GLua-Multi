@@ -1,0 +1,30 @@
+# .NET build & SDK
+.dotnet/
+bin/
+obj/
+*.user
+*.suo
+
+# Build output
+dist/
+
+# Roblox Player / local research artifacts
+WEAO-LIVE-WindowsPlayer-*/
+.slotlinks/
+
+# Encrypted vault exports
+*.gluavault
+
+# IDE
+.vs/
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo

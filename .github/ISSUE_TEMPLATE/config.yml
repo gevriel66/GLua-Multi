@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GLua Discord
+    url: https://discord.gg/glua
+    about: Ask questions, share feedback and get community support.
+  - name: Report a security vulnerability
+    url: https://github.com/gevriel66/GLua-Multi/security/advisories/new
+    about: Privately report a security issue. Never include cookies or private server links.

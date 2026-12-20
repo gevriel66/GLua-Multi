@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>GLuaMulti</AssemblyName>
+    <RootNamespace>GLuaMulti</RootNamespace>
+    <ApplicationIcon>Assets\glua-multi.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Version>0.1.0</Version>
+    <InformationalVersion>0.1.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <Product>GLua Multi</Product>
+    <AssemblyTitle>GLua Multi</AssemblyTitle>
+    <Company>GLua</Company>
+    <Description>Multi-instance manager for Roblox</Description>
+    <Copyright>Copyright (c) 2026 GLua</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\glua-multi.ico" LogicalName="GLuaMulti.Assets.glua-multi.ico" />
+  </ItemGroup>
+
+</Project>
