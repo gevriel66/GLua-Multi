@@ -171,6 +171,13 @@ public static class Theme
                 HookNativeTheme(list);
                 break;
 
+            case ListBox listBox:
+                listBox.BackColor = p.Alt;
+                listBox.ForeColor = p.Text;
+                listBox.BorderStyle = BorderStyle.FixedSingle;
+                HookNativeTheme(listBox);
+                break;
+
             case Button button:
                 var accent = role == Roles.AccentButton;
                 button.FlatStyle = FlatStyle.Flat;
@@ -293,6 +300,10 @@ public static class Theme
                 var header = SendMessage(control.Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero);
                 if (header != IntPtr.Zero)
                     SetWindowTheme(header, dark ? "DarkMode_Explorer" : null, null);
+            }
+            else if (control is ListBox)
+            {
+                SetWindowTheme(control.Handle, dark ? "DarkMode_Explorer" : null, null);
             }
             else
             {

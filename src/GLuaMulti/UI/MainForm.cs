@@ -1998,7 +1998,7 @@ public sealed class MainForm : Form
         int x = next.WorkingArea.Left + Math.Max(0, (next.WorkingArea.Width - w) / 2);
         int y = next.WorkingArea.Top + Math.Max(0, (next.WorkingArea.Height - h) / 2);
         Native.SetWindowPos(hwnd, IntPtr.Zero, x, y, w, h,
-            Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | 0x0040 /* SWP_SHOWWINDOW */);
+            Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_NOSENDCHANGING);
         SetStatus($"Slot {slot} moved to monitor {next.DeviceName}.");
     }
 

@@ -13,14 +13,16 @@ public enum LayoutMode
 public readonly record struct Placement(int Slot, Rectangle Rect);
 
 /// <summary>
-/// Computes window rectangles for the running instances. Roblox clamps its outer window to
-/// 816x638 (WM_GETMINMAXINFO), so the layout never plans smaller cells; when a requested grid
-/// cannot fit, the caller is told via <c>note</c>.
+/// Computes window rectangles for the running instances. Roblox normally clamps its outer window
+/// to 816x638 (WM_GETMINMAXINFO), but SetWindowPos with SWP_NOSENDCHANGING bypasses that clamp.
+/// Layouts use a practical minimum of 480x320 so grids such as 3x3 fit on a 1080p work area.
 /// </summary>
 public static class WindowLayout
 {
-    public const int MinWidth = 816;
-    public const int MinHeight = 638;
+    public const int MinWidth = 480;
+    public const int MinHeight = 320;
+    public const int CompactWidth = 640;
+    public const int CompactHeight = 360;
 
     public static LayoutMode ParseMode(string? value) => value switch
     {
@@ -95,8 +97,8 @@ public static class WindowLayout
         int width = fixedW > 0 ? Math.Min(fixedW, Math.Max(MinWidth, cellW)) : Math.Max(MinWidth, cellW);
         int height = fixedH > 0 ? Math.Min(fixedH, Math.Max(MinHeight, cellH)) : Math.Max(MinHeight, cellH);
 
-        // Grid bigger than the work area (e.g. 3x3 of 816x638 on 1080p): centre it and let the
-        // windows overlap; Roblox will not shrink them further.
+        // Grid bigger than the work area: centre it and report the overflow. Roblox windows are
+        // resized with SWP_NOSENDCHANGING so the practical minimum can be smaller than 816x638.
         int gridW = cols * width + gap * (cols - 1);
         int gridH = rows * height + gap * (rows - 1);
         int originX = gridW <= area.Width ? area.Left + (area.Width - gridW) / 2 : area.Left;
@@ -112,7 +114,7 @@ public static class WindowLayout
         }
 
         note = $"grid {cols}x{rows}, cell {width}x{height}";
-        if (overlaps) note += " (larger than the work area - windows overlap; minimum size is 816x638)";
+        if (overlaps) note += $" (larger than the work area - windows overlap; minimum size is {MinWidth}x{MinHeight})";
         return result;
     }
 

@@ -6,6 +6,15 @@ All notable changes to GLua Multi are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Window layout & Quick Zoom:** Roblox windows can now be resized below the normal 816×638
+  minimum by using `SWP_NOSENDCHANGING`; layouts use a practical 480×320 minimum so 3×3 and
+  2×2 grids fit on 1080p without windows being pushed off-screen. Quick zoom now uses a 640×360
+  compact corner.
+- **Play Hub UI:** dark-theme styling for `ListBox`/`CheckedListBox`, fixed clipped/overlapping
+  labels and notes, and kept the left column within its lane so controls no longer collide with
+  the Favorite places panel.
+
 ### Changed
 - Repository housekeeping: added MIT `LICENSE`, `SECURITY.md`, GitHub issue forms, a build
   workflow, and moved development probe scripts to `tools\research\` with configurable client

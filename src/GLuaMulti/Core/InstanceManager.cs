@@ -1010,7 +1010,7 @@ public sealed class InstanceManager : IDisposable
             var inst = wins.First(w => w.Slot == p.Slot);
             Native.ShowWindow(inst.Hwnd, Native.SW_RESTORE);
             bool ok = Native.SetWindowPos(inst.Hwnd, IntPtr.Zero, p.Rect.X, p.Rect.Y, p.Rect.Width, p.Rect.Height,
-                Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
+                Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_NOSENDCHANGING);
             int err = ok ? 0 : Marshal.GetLastWin32Error();
             sb.Append($"[slot {inst.Slot} ok={ok} err={err} @{p.Rect.X},{p.Rect.Y} {p.Rect.Width}x{p.Rect.Height}] ");
         }

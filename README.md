@@ -81,8 +81,9 @@ automation.
 
 - **Window tools:** focus, kill one / kill all, manual rejoin, and an **Arrange** menu with
   Auto (fit screen), fixed grids (2 columns, 3 columns, 2×2, 3×3), Cascade, and Save/Apply current
-  positions. Layout cells respect Roblox's 816×638 minimum and report overlap.
-- **Per-window actions:** toggle borderless, ghost/hide, quick zoom (compact corner), hide/show the
+  positions. Windows can be resized below Roblox's normal 816×638 minimum (practical minimum
+  480×320), so a 3×3 grid fits on a 1080p work area.
+- **Per-window actions:** toggle borderless, ghost/hide, quick zoom (640×360 compact corner), hide/show the
   Windows taskbar, move to the next monitor, trim RAM.
 - **Multi-View:** a grid of live DWM thumbnails of every running window with per-tile actions and
   double-click focus. Read-only DWM composites — nothing is injected into the client.
@@ -177,9 +178,10 @@ notification endpoint, or a proxy you configure.
 - **Monitoring & auto-rejoin:** the app tails each instance's Roblox log for disconnect/join
   patterns and error codes, confirms a disconnect, kills the instance and relaunches it into the
   same target within configured limits.
-- **Layout:** Roblox enforces a minimum outer window size of 816×638 px, so layout cells are never
-  planned smaller than that. Grids that cannot fit on the current monitor are clamped, centred and
-  reported as overlapping instead of shrinking windows further.
+- **Layout:** Roblox normally clamps its outer window to 816×638 px, but GLua Multi resizes with
+  `SWP_NOSENDCHANGING` (bypassing the clamp) and uses a practical minimum cell of 480×320 px.
+  Layouts fit the primary monitor's work area, including 3×3 on 1080p; grids that still cannot
+  fit are reported as overlapping.
 
 ## Limitations & notes
 

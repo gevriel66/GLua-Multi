@@ -89,17 +89,25 @@ var screen1440 = new Rectangle(0, 0, 2560, 1400);
 var auto = new AppSettings { LayoutMode = "Auto", LayoutGap = 4 };
 var plan2 = WindowLayout.Compute(new[] { 1, 2 }, screen1080, auto, out var note2);
 Console.WriteLine($"  2 windows @1080p: {note2} -> {string.Join(", ", plan2.Select(p => p.Rect))}");
-Check(plan2.Count == 2 && plan2.All(p => p.Rect.Width >= 816 && p.Rect.Height >= 638) &&
+Check(plan2.Count == 2 && plan2.All(p => p.Rect.Width >= WindowLayout.MinWidth && p.Rect.Height >= WindowLayout.MinHeight) &&
+      plan2.All(p => p.Rect.Left >= screen1080.Left && p.Rect.Top >= screen1080.Top &&
+                     p.Rect.Right <= screen1080.Right && p.Rect.Bottom <= screen1080.Bottom) &&
       plan2[0].Rect.Right <= plan2[1].Rect.Left, "Auto: 2 windows side by side on 1080p");
 var plan3 = WindowLayout.Compute(new[] { 1, 2, 3 }, screen1080, auto, out var note3);
 Console.WriteLine($"  3 windows @1080p: {note3}");
-Check(plan3.Count == 3 && note3.StartsWith("cascade"), "Auto: 3 windows cascade on 1080p");
+Check(plan3.Count == 3 && note3.StartsWith("grid 3x1") &&
+      plan3.All(p => p.Rect.Left >= screen1080.Left && p.Rect.Top >= screen1080.Top &&
+                     p.Rect.Right <= screen1080.Right && p.Rect.Bottom <= screen1080.Bottom),
+    "Auto: 3 windows fit in a 3x1 grid on 1080p");
 var plan4 = WindowLayout.Compute(new[] { 1, 2, 3, 4 }, screen1440, auto, out var note4);
 Console.WriteLine($"  4 windows @1440p: {note4}");
 Check(plan4.Count == 4 && note4.StartsWith("grid 2x2"), "Auto: 4 windows form a 2x2 grid on 1440p");
 var grid33 = WindowLayout.Compute(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, screen1080, new AppSettings { LayoutMode = "Grid", LayoutColumns = 3, LayoutRows = 3, LayoutGap = 4 }, out var note33);
 Console.WriteLine($"  3x3 @1080p: {note33}");
-Check(grid33.Count == 9 && note33.Contains("overlap"), "Forced 3x3 grid is clamped to the 816x638 minimum and reports overlap");
+Check(grid33.Count == 9 && note33.StartsWith("grid 3x3") && !note33.Contains("overlap") &&
+      grid33.All(p => p.Rect.Left >= screen1080.Left && p.Rect.Top >= screen1080.Top &&
+                      p.Rect.Right <= screen1080.Right && p.Rect.Bottom <= screen1080.Bottom),
+    "3x3 grid fits inside 1080p without overlap");
 var custom = new AppSettings { LayoutMode = "Custom", SavedLayout = { new SlotRect { Slot = 1, X = 100, Y = 100, W = 900, H = 700 } } };
 var planC = WindowLayout.Compute(new[] { 1 }, screen1080, custom, out var noteC);
 Check(planC.Count == 1 && planC[0].Rect == new Rectangle(100, 100, 900, 700), "Custom layout applies saved positions");
@@ -276,9 +284,9 @@ var snapT = mgr.Snapshot();
 var rects = snapT.Select(s => { bool ok = Native.GetWindowRect(s.Hwnd, out var r); return (ok, s.Slot, s.Hwnd, r); }).ToList();
 foreach (var (ok, slot, hwnd, r) in rects) Console.WriteLine($"  rect slot {slot} ok={ok} hwnd=0x{hwnd:X} {r.Left},{r.Top},{r.Right},{r.Bottom} ({r.Width}x{r.Height})");
 var wa = Screen.PrimaryScreen!.WorkingArea;
-Check(rects.All(x => x.ok && x.r.Width >= 816 && x.r.Height >= 638 &&
+Check(rects.All(x => x.ok && x.r.Width >= WindowLayout.MinWidth && x.r.Height >= WindowLayout.MinHeight &&
                      x.r.Left >= wa.Left && x.r.Top >= wa.Top && x.r.Right <= wa.Right && x.r.Bottom <= wa.Bottom),
-    $"windows stay inside the work area {wa} (min 816x638)");
+    $"windows stay inside the work area {wa} (min {WindowLayout.MinWidth}x{WindowLayout.MinHeight})");
 var savedCount = mgr.CaptureLayout(new AppSettings());
 Check(savedCount == 3, "CaptureLayout saves 3 slot rectangles");
 

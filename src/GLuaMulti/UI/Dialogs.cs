@@ -602,9 +602,9 @@ public sealed class SettingsDialog : Form
         SetupNumeric(_numGap, 346, 116, 64, 0, 40, _s.LayoutGap);
 
         tab.Controls.Add(MakeNote(
-            "Roblox enforces a minimum outer window size of 816 × 638 px. The layout uses the primary screen's work area: " +
-            "Auto fits the largest non-overlapping grid (2 windows on 1080p), Cascade offsets every window by 36 px. " +
-            "Forcing a grid that does not fit (e.g. 3 × 3 on 1080p) will overlap windows.",
+            "GLua Multi can resize Roblox windows below the normal 816 × 638 minimum by bypassing its resize clamp. " +
+            "Layouts use the primary screen's work area: Auto fits the largest non-overlapping grid (including 3 × 3 " +
+            "on 1080p with smaller cells), Cascade offsets every window by 36 px. Grids that still do not fit report overlap.",
             18, 162, 660, 62));
 
         _chkAutoArrange.Location = new Point(18, 234);

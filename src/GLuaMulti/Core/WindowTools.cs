@@ -175,7 +175,8 @@ public static class WindowTools
                     {
                         Left = 40, Top = 40, Right = 40 + WindowLayout.MinWidth, Bottom = 40 + WindowLayout.MinHeight,
                     };
-                    Native.SetWindowPos(hwnd, IntPtr.Zero, restore.Left, restore.Top, restore.Width, restore.Height, flags | 0x0040);
+                    Native.SetWindowPos(hwnd, IntPtr.Zero, restore.Left, restore.Top, restore.Width, restore.Height,
+                        flags | Native.SWP_SHOWWINDOW | Native.SWP_NOSENDCHANGING);
                 }
                 st.Ghosted = false;
             }
@@ -196,8 +197,8 @@ public static class WindowTools
         lock (Gate)
         {
             var st = For(hwnd);
-            int w = Math.Min(WindowLayout.MinWidth, Math.Max(240, workArea.Width));
-            int h = Math.Min(WindowLayout.MinHeight, Math.Max(240, workArea.Height));
+            int w = Math.Min(WindowLayout.CompactWidth, Math.Max(240, workArea.Width - 16));
+            int h = Math.Min(WindowLayout.CompactHeight, Math.Max(240, workArea.Height - 16));
             if (!st.Compact)
             {
                 if (Native.GetWindowRect(hwnd, out var cur)) st.RestoreRect = cur;
@@ -205,7 +206,7 @@ public static class WindowTools
                 int y = workArea.Bottom - h - 8;
                 Native.ShowWindow(hwnd, 5);
                 Native.SetWindowPos(hwnd, IntPtr.Zero, x, y, w, h,
-                    Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
+                    Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_NOSENDCHANGING);
                 st.Compact = true;
             }
             else
@@ -217,7 +218,7 @@ public static class WindowTools
                 };
                 Native.ShowWindow(hwnd, 5);
                 Native.SetWindowPos(hwnd, IntPtr.Zero, r.Left, r.Top, Math.Max(w, r.Width), Math.Max(h, r.Height),
-                    Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
+                    Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_NOSENDCHANGING);
                 st.Compact = false;
             }
             return st.Compact;

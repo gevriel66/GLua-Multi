@@ -10,6 +10,7 @@ public static class Native
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
     public const uint SWP_SHOWWINDOW = 0x0040;
+    public const uint SWP_NOSENDCHANGING = 0x0400;
 
     public const uint EVENT_MODIFY_STATE = 0x0002;
     public const uint EVENT_ALL_ACCESS = 0x1F0003;

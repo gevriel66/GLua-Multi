@@ -88,24 +88,25 @@ public sealed class PlayHubDialog : Form
         {
             Text = "Target — place ID, roblox.com/games/... URL, share link, or one private server link per line",
             Location = new Point(16, 46),
-            AutoSize = true,
+            AutoSize = false,
+            Size = new Size(494, 36),
         };
-        _txtTarget.Location = new Point(16, 70);
-        _txtTarget.Size = new Size(440, 104);
+        _txtTarget.Location = new Point(16, 86);
+        _txtTarget.Size = new Size(440, 92);
         _txtTarget.PlaceholderText = "920587237, https://www.roblox.com/games/920587237/... or one share link per line";
 
         var btnResolve = new Button { Text = "Resolve info", Location = new Point(16, 184), Size = new Size(110, 30) };
         btnResolve.Click += async (_, _) => await ResolveInfoAsync();
         _lblInfo.Location = new Point(136, 186);
-        _lblInfo.Size = new Size(304, 42);
+        _lblInfo.Size = new Size(360, 42);
 
         var lblJob = new Label { Text = "Job ID", Location = new Point(16, 238), AutoSize = true };
         _txtJobId.Location = new Point(110, 234);
-        _txtJobId.Width = 200;
-        _txtJobId.PlaceholderText = "server Job ID (or use placeId|jobId)";
-        var lblFriend = new Label { Text = "Friend user ID", Location = new Point(340, 238), AutoSize = true };
-        _txtFriend.Location = new Point(450, 234);
-        _txtFriend.Width = 140;
+        _txtJobId.Width = 180;
+        _txtJobId.PlaceholderText = "Job ID or placeId|jobId";
+        var lblFriend = new Label { Text = "Friend user ID", Location = new Point(305, 238), AutoSize = true };
+        _txtFriend.Location = new Point(405, 234);
+        _txtFriend.Width = 105;
 
         var lblSplit = new Label { Text = "Split mode", Location = new Point(16, 276), AutoSize = true };
         _cmbSplit.Location = new Point(110, 272);
@@ -114,8 +115,8 @@ public sealed class PlayHubDialog : Form
         _cmbSplit.Items.AddRange(LaunchPlanner.SplitModes.Cast<object>().ToArray());
         _cmbSplit.SelectedItem = LaunchPlanner.SplitBalanced;
         var lblMax = new Label { Text = "Max per server", Location = new Point(330, 276), AutoSize = true };
-        _numMaxPerServer.Location = new Point(450, 272);
-        _numMaxPerServer.Width = 70;
+        _numMaxPerServer.Location = new Point(440, 272);
+        _numMaxPerServer.Width = 64;
         _numMaxPerServer.Minimum = 1;
         _numMaxPerServer.Maximum = 100;
         _numMaxPerServer.Value = Math.Clamp(settings.MaxSlots, 1, 100);
@@ -124,7 +125,7 @@ public sealed class PlayHubDialog : Form
         {
             Text = "Favorite places",
             Location = new Point(530, 12),
-            Size = new Size(374, 284),
+            Size = new Size(374, 300),
         };
         _lstFavorites.Location = new Point(12, 26);
         _lstFavorites.Size = new Size(350, 184);
@@ -133,9 +134,9 @@ public sealed class PlayHubDialog : Form
         var btnAddFav = new Button { Text = "Add current", Location = new Point(232, 220), Size = new Size(130, 28) };
         var favNote = new Label
         {
-            Text = "Use selected fills the place ID. Add current resolves the target and stores name/creator.",
-            Location = new Point(12, 252),
-            Size = new Size(350, 28),
+            Text = "Use selected fills the place ID. Add current resolves and saves name/creator.",
+            Location = new Point(12, 254),
+            Size = new Size(350, 40),
             Tag = Roles.Muted,
         };
         btnUseFav.Click += (_, _) =>
@@ -170,13 +171,17 @@ public sealed class PlayHubDialog : Form
         var grpAccounts = new GroupBox
         {
             Text = "Accounts to launch",
-            Location = new Point(16, 318),
+            Location = new Point(16, 322),
             Size = new Size(888, 224),
         };
         _clAccounts.Location = new Point(12, 26);
         _clAccounts.Size = new Size(440, 184);
         _clAccounts.IntegralHeight = false;
-        _clAccounts.ItemCheck += (_, _) => BeginInvoke(new Action(UpdateSelectedSummary));
+        _clAccounts.ItemCheck += (_, _) =>
+        {
+            if (_clAccounts.IsHandleCreated && !_clAccounts.IsDisposed)
+                BeginInvoke(new Action(UpdateSelectedSummary));
+        };
 
         var btnAll = new Button { Text = "Select all", Location = new Point(470, 26), Size = new Size(110, 28) };
         var btnNone = new Button { Text = "None", Location = new Point(470, 60), Size = new Size(110, 28) };
@@ -226,8 +231,8 @@ public sealed class PlayHubDialog : Form
         {
             Text = "Accounts launch in waves of Wave size with Wave delay between waves. " +
                    "For private-server split: Balanced = round-robin, Max per server = fill each up to the cap, One per line = account i gets link i.",
-            Location = new Point(430, 552),
-            Size = new Size(474, 44),
+            Location = new Point(430, 550),
+            Size = new Size(474, 60),
             Tag = Roles.Muted,
         };
 
@@ -962,7 +967,8 @@ public sealed class GuideDialog : Form
         "  auto-rejoins if enabled. Freeze watchdog uses IsHungAppWindow/SendMessageTimeout after N checks.\n" +
         "- Scheduled auto-stop kills everything after N minutes; rolling restart recycles the oldest instance per interval.\n\n" +
         "5. WINDOW TOOLS & MULTI-VIEW\n" +
-        "- Arrange menu: Auto/Grid/Cascade/Custom layouts respect Roblox's 816x638 minimum and report overlap.\n" +
+        "- Arrange menu: Auto/Grid/Cascade/Custom layouts can shrink Roblox windows below 816x638 (practical min 480x320);\n" +
+        "  grids that still do not fit report overlap. Quick zoom uses a 640x360 compact corner.\n" +
         "- Instance right-click menu: Borderless toggle, Ghost (hide/restore via DWM cloak), Quick zoom (compact corner),\n" +
         "  Hide/show taskbar, Move to next monitor, Trim RAM, Focus, Rejoin, Kill.\n" +
         "- Multi-View (Tools): a grid of live DWM thumbnails with per-window actions. Double-click a tile to focus.\n\n" +
