@@ -27,6 +27,9 @@ public static class WindowTools
         public bool Ghosted;
         public Native.RECT? RestoreRect;
         public bool Compact;
+        public string CornerMode = "";
+        public bool TurboCompact;
+        public bool MicroStamp;
     }
 
     private static readonly object Gate = new();
@@ -44,6 +47,11 @@ public static class WindowTools
 
     [DllImport("user32.dll")]
     private static extern bool IsHungAppWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    public static bool IsMinimized(IntPtr hwnd) => hwnd != IntPtr.Zero && IsIconic(hwnd);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam,
@@ -189,40 +197,72 @@ public static class WindowTools
         lock (Gate) return States.TryGetValue(hwnd, out var st) && st.Ghosted;
     }
 
-    // ------------------------------------------------------------------ quick zoom
+    // ------------------------------------------------------------------ quick zoom / micro stamp / turbo compact
 
-    public static bool ToggleCompact(IntPtr hwnd, Rectangle workArea)
+    private static bool ToggleCornerMode(IntPtr hwnd, Rectangle workArea, string mode, int targetW, int targetH)
     {
         if (hwnd == IntPtr.Zero || !Native.IsWindow(hwnd)) return false;
         lock (Gate)
         {
             var st = For(hwnd);
-            int w = Math.Min(WindowLayout.CompactWidth, Math.Max(240, workArea.Width - 16));
-            int h = Math.Min(WindowLayout.CompactHeight, Math.Max(240, workArea.Height - 16));
-            if (!st.Compact)
+            int w = Math.Max(120, Math.Min(targetW, Math.Max(120, workArea.Width - 16)));
+            int h = Math.Max(100, Math.Min(targetH, Math.Max(100, workArea.Height - 16)));
+            bool same = st.CornerMode.Equals(mode, StringComparison.Ordinal);
+            if (!same)
             {
-                if (Native.GetWindowRect(hwnd, out var cur)) st.RestoreRect = cur;
+                if (st.CornerMode.Length == 0 && Native.GetWindowRect(hwnd, out var cur)) st.RestoreRect = cur;
                 int x = workArea.Right - w - 8;
                 int y = workArea.Bottom - h - 8;
                 Native.ShowWindow(hwnd, 5);
                 Native.SetWindowPos(hwnd, IntPtr.Zero, x, y, w, h,
                     Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_NOSENDCHANGING);
-                st.Compact = true;
+                st.CornerMode = mode;
             }
             else
             {
                 var r = st.RestoreRect ?? new Native.RECT
                 {
                     Left = workArea.Left + 40, Top = workArea.Top + 40,
-                    Right = workArea.Left + 40 + w, Bottom = workArea.Top + 40 + h,
+                    Right = workArea.Left + 40 + Math.Max(WindowLayout.CompactWidth, w),
+                    Bottom = workArea.Top + 40 + Math.Max(WindowLayout.CompactHeight, h),
                 };
                 Native.ShowWindow(hwnd, 5);
-                Native.SetWindowPos(hwnd, IntPtr.Zero, r.Left, r.Top, Math.Max(w, r.Width), Math.Max(h, r.Height),
+                Native.SetWindowPos(hwnd, IntPtr.Zero, r.Left, r.Top,
+                    Math.Max(WindowLayout.MinWidth, r.Width), Math.Max(WindowLayout.MinHeight, r.Height),
                     Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW | Native.SWP_NOSENDCHANGING);
-                st.Compact = false;
+                st.CornerMode = "";
             }
-            return st.Compact;
+            st.Compact = st.CornerMode == "compact";
+            st.TurboCompact = st.CornerMode == "turbo";
+            st.MicroStamp = st.CornerMode == "micro";
+            return !same;
         }
+    }
+
+    public static bool ToggleCompact(IntPtr hwnd, Rectangle workArea) =>
+        ToggleCornerMode(hwnd, workArea, "compact", WindowLayout.CompactWidth, WindowLayout.CompactHeight);
+
+    /// <summary>Micro Stamp: scales the window to a tiny 240x150 corner stamp (app-side window resize).</summary>
+    public static bool ToggleMicroStamp(IntPtr hwnd, Rectangle workArea) =>
+        ToggleCornerMode(hwnd, workArea, "micro", WindowLayout.MicroWidth, WindowLayout.MicroHeight);
+
+    /// <summary>Turbo compact: 320x180 corner window for dense monitoring.</summary>
+    public static bool ToggleTurboCompact(IntPtr hwnd, Rectangle workArea) =>
+        ToggleCornerMode(hwnd, workArea, "turbo", WindowLayout.TurboWidth, WindowLayout.TurboHeight);
+
+    public static bool IsMicroStamp(IntPtr hwnd)
+    {
+        lock (Gate) return States.TryGetValue(hwnd, out var st) && st.MicroStamp;
+    }
+
+    public static bool IsTurboCompact(IntPtr hwnd)
+    {
+        lock (Gate) return States.TryGetValue(hwnd, out var st) && st.TurboCompact;
+    }
+
+    public static string CornerMode(IntPtr hwnd)
+    {
+        lock (Gate) return States.TryGetValue(hwnd, out var st) ? st.CornerMode : "";
     }
 
     // ------------------------------------------------------------------ health / restore

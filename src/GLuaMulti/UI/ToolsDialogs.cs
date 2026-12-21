@@ -931,9 +931,10 @@ public sealed class GuideDialog : Form
         "GLUA MULTI - GUIDE & SAFETY\n" +
         "================================\n\n" +
         "1. FIRST START\n" +
-        "- Pick the client folder containing RobloxPlayerBeta.exe (the folder is never modified).\n" +
+        "- Pick the client folder containing RobloxPlayerBeta.exe (the folder is untouched unless you explicitly enable\n" +
+        "  Smooth Plastic, which moves heavy textures into a local .gluamulti-smooth-plastic backup and restores them).\n" +
         "- Each running slot gets a directory junction under %LOCALAPPDATA%\\GLuaMulti\\slots\\slotN that points back to the\n" +
-        "  client folder, so the exe name stays RobloxPlayerBeta.exe and the client folder stays clean (original 13 entries).\n" +
+        "  client folder, so the exe name stays RobloxPlayerBeta.exe.\n" +
         "- Accounts are stored in %APPDATA%\\GLuaMulti\\accounts.json; cookies are DPAPI-encrypted for your Windows user.\n" +
         "  Never share accounts.json or exported vault passwords.\n\n" +
         "2. ACCOUNTS & COOKIES\n" +
@@ -968,17 +969,29 @@ public sealed class GuideDialog : Form
         "- Scheduled auto-stop kills everything after N minutes; rolling restart recycles the oldest instance per interval.\n\n" +
         "5. WINDOW TOOLS & MULTI-VIEW\n" +
         "- Arrange menu: Auto/Grid/Cascade/Custom layouts can shrink Roblox windows below 816x638 (practical min 480x320);\n" +
-        "  grids that still do not fit report overlap. Quick zoom uses a 640x360 compact corner.\n" +
-        "- Instance right-click menu: Borderless toggle, Ghost (hide/restore via DWM cloak), Quick zoom (compact corner),\n" +
-        "  Hide/show taskbar, Move to next monitor, Trim RAM, Focus, Rejoin, Kill.\n" +
+        "  grids that still do not fit report overlap. Quick zoom (F7) uses a 640x360 compact corner.\n" +
+        "- Instance right-click menu: Borderless, Ghost / turn off screen, Turn off/restore ALL screens, Quick zoom,\n" +
+        "  Turbo compact (320x180), Micro Stamp (240x150), Hide/show taskbar, Move to next monitor, Trim RAM, Focus,\n" +
+        "  Rejoin, Kill. Restore all window tweaks from Tools or the tray menu.\n" +
         "- Multi-View (Tools): a grid of live DWM thumbnails with per-window actions. Double-click a tile to focus.\n\n" +
         "6. PERFORMANCE & OS TWEAKS\n" +
-        "- Graphics presets write ONLY Roblox-allowlisted Fast Flags to ClientAppSettings.json. No free-form flags, no FPS\n" +
-        "  unlockers, no injection. Default restores the original files from backups.\n" +
-        "- RAM trim calls EmptyWorkingSet per process (manual or auto every N seconds). EcoQoS applies Windows efficiency mode.\n" +
-        "- Hardware scan estimates safe slots from CPU threads, RAM, pagefile and disk space.\n" +
-        "- OS tweaks: per-user GPU preference (HKCU) is written only after confirmation. Pagefile / performance options open\n" +
-        "  the Windows dialogs; they require administrator rights and are never changed silently.\n\n" +
+        "- Boost menu / Performance profile selects Default Visuals, Balanced 30 FPS, Silent Multi-Run, Feather Texture or\n" +
+        "  Zero-GPU Stealth. Profiles only set documented, explicit settings (FPS caps are lowered caps only; no unlocker).\n" +
+        "- Graphics presets write ONLY Roblox-allowlisted Fast Flags to ClientAppSettings.json. Lowered FPS cap, game\n" +
+        "  quality and mute (MasterVolume/MasterVolumeStudio) are written to GlobalBasicSettings_13.xml with backups.\n" +
+        "- Smooth Plastic moves heavy .png/.dds textures to .gluamulti-smooth-plastic (keeps brdfLUT.dds, wangIndex.dds\n" +
+        "  and ui) and restores them when turned off.\n" +
+        "- CPU ceiling uses Windows Job Objects (per-account or shared total) with a hard percent cap. E-Core pinning and\n" +
+        "  background core pin only act on detected hybrid P/E CPUs. Thermal Guard applies EcoQoS + Idle priority and caps\n" +
+        "  CPU while hot; Cool Mode keeps stronger throttling active. Staggered wave launch spaces out new launches.\n" +
+        "- Memory tools: manual/auto RAM trim (EmptyWorkingSet), memory sweep every N seconds, Memory Safety Brake under\n" +
+        "  low RAM or per-process pressure, memory priority, cache/log cleanup and optional elevated kernel standby sweep.\n" +
+        "  A memory sweep / trim can re-fault pages later; the brake restores priority after pressure clears.\n" +
+        "- Hardware scan shows CPU, hybrid P/E cores, GPU/VRAM (DXGI), RAM, pagefile, disk free, bottleneck and per-profile\n" +
+        "  safe-slot estimates.\n" +
+        "- OS helpers: GPU preference (Auto / dGPU / iGPU) writes HKCU after confirmation or Save. Pagefile expand/restore\n" +
+        "  (with pagefile_backup.json), kernel standby sweep and page combining toggle request administrator elevation (UAC)\n" +
+        "  and a Windows restart where noted. Pagefile and performance dialogs are also available from Windows.\n\n" +
         "7. INTEGRATIONS & VAULT\n" +
         "- Discord webhook / Telegram bot are opt-in; secrets are DPAPI-encrypted. Notifications contain only slot, label\n" +
         "  and reason — never cookies or private server links. Use 'Send test notification' in Settings.\n" +
@@ -986,6 +999,7 @@ public sealed class GuideDialog : Form
         "  presence). Roblox game traffic does not use this setting — use Windows/VPN proxying for game traffic.\n\n" +
         "8. HOTKEYS (toggle in Settings, global while the app runs)\n" +
         "- F6: Auto Tap on all in-game windows (configure button/interval/jitter/position in Settings -> Guard).\n" +
+        "- F7: Quick zoom for the focused Roblox window (or selected instance row) - 640x360 compact corner.\n" +
         "- F8: Input Clone (keys pressed in the focused Roblox window are posted to the other active windows).\n" +
         "- F9: Start/stop macro recording (recorded relative to the focused Roblox window).\n" +
         "- F10: Play the last macro / stop playback. Macros support pixel-trigger (WaitColor) steps via Tools -> Macros.\n" +

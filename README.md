@@ -24,7 +24,7 @@ automation.
 >
 > GLua Multi is an independent community project by GLua and is not affiliated with or endorsed by
 > Roblox Corporation. It does not inject code, read process memory, steal cookies, unlock FPS or
-> use unlisted Fast Flags.
+> use unlisted/free-form Fast Flags (FPS caps are lowered caps only).
 
 ## Features
 
@@ -83,20 +83,41 @@ automation.
   Auto (fit screen), fixed grids (2 columns, 3 columns, 2×2, 3×3), Cascade, and Save/Apply current
   positions. Windows can be resized below Roblox's normal 816×638 minimum (practical minimum
   480×320), so a 3×3 grid fits on a 1080p work area.
-- **Per-window actions:** toggle borderless, ghost/hide, quick zoom (640×360 compact corner), hide/show the
-  Windows taskbar, move to the next monitor, trim RAM.
+- **Per-window actions:** toggle borderless, ghost/hide, quick zoom (640×360 compact corner,
+  F7), Turbo compact (320×180), Micro Stamp (240×150), turn off/restore all screens, hide/show
+  the Windows taskbar, move to the next monitor, trim RAM.
 - **Multi-View:** a grid of live DWM thumbnails of every running window with per-tile actions and
   double-click focus. Read-only DWM composites — nothing is injected into the client.
-- **Graphics presets:** Default / Low / Minimal / Custom using only flags from Roblox's published
-  allowlist, renderer choice (Auto / D3D11 / Vulkan / OpenGL) and an optional disable-DPI scaling
-  flag. Existing user files are backed up once (`*.gluamulti.bak`) and restored when switching
-  back to Default.
-- **Performance helpers:** process priority (`Normal` / `BelowNormal` / `Idle`), EcoQoS efficiency
-  mode, auto-trim working sets, manual trim, clean old Roblox logs, and a conservative hardware
-  scan with a safe-slot estimate.
-- **OS tweaks (optional, best effort):** per-user Windows Graphics preference for the client exe,
-  plus links to Windows Performance Options / Advanced System Properties for pagefile and power
-  settings. Admin-only changes are never written silently.
+- **Graphics presets & lowered FPS caps:** Default / Low / Minimal / Custom using only flags from
+  Roblox's published allowlist, renderer choice (Auto / D3D11 / Vulkan / OpenGL), an optional
+  disable-DPI scaling flag and extra Custom toggles (texture mips, post-processing, high-res mips,
+  shadows, wind). Lowered FPS caps (8 / 10 / 15 / 30 / 60, or off), game quality and mute / full
+  mute are written to `GlobalBasicSettings_13.xml` with a one-time `*.gluamulti.bak` backup and
+  restored when disabled. Existing Fast Flag files are backed up once (`*.gluamulti.bak`) and
+  restored when switching back to Default. No FPS unlocker and no free-form/unlisted flags.
+- **Boost profiles:** one-click fixed bundles (Default Visuals, Balanced 30 FPS, Silent Multi-Run,
+  Feather Texture, Zero-GPU Stealth) applied to Settings, graphics files, GlobalBasicSettings and
+  Smooth Plastic state, then retuned on running instances. Every field remains visible and
+  editable in Settings.
+- **Smooth Plastic:** moves heavy `.png`/`.dds` textures from `content\textures` and
+  `PlatformContent\pc\textures` into a local `.gluamulti-smooth-plastic` backup folder (preserving
+  `brdfLUT.dds`, `wangIndex.dds` and `ui`) and restores them from its manifest when turned off.
+- **CPU & thermal controls:** Windows Job Object hard CPU ceilings (Off / PerAccount / Total with
+  fallback), E-core pinning on detected hybrid CPUs, background core pinning for
+  minimized/ghosted windows, Thermal Guard (EcoQoS + Idle priority + CPU cap when hot) and Cool
+  Mode (earlier thresholds and stronger throttling), all restored on cooldown or when disabled.
+  Includes staggered launch spacing and optional screen-off on launch.
+- **Memory & hardware tools:** auto-trim, manual trim, Deep RAM sweep, periodic memory sweep
+  (configurable, default 15s), Memory Safety Brake under low RAM or per-process pressure (restores
+  memory priority/EcoQoS after pressure clears), memory priority (`Normal` / `Low` / `VeryLow`),
+  Roblox temp-cache flush, old log cleanup, optional elevated kernel standby sweep, and a hardware
+  scan with CPU/hybrid-core topology, GPU/VRAM (DXGI), RAM, pagefile, disk free space, bottleneck
+  and per-profile safe-slot estimates.
+- **OS tweaks (optional, best effort):** per-user Windows Graphics preference (Auto / dGPU / iGPU)
+  for the client exe; pagefile expand/restore with `pagefile_backup.json`, page-combining toggle
+  and kernel standby sweep through explicit UAC-elevated helpers; plus links to Windows
+  Performance Options / Advanced System Properties. Admin-only changes are never written silently,
+  and pagefile/page-combining changes note that a Windows restart is required.
 - **Themes & languages:** Dark/Light themes; English, Indonesian and Filipino UI strings.
 - **Tray & hotkeys:** minimize to tray and global F6–F10 hotkeys (toggleable).
 - **Guide & Safety:** built-in guidebook shown once on first run and available from Tools.
@@ -120,8 +141,9 @@ automation.
 - **Custom launcher support:** optional user-supplied launcher executable started as
   `<exe> -app <launch URI>` (never downloaded or bundled).
 
-No DLL injection, no process-memory writes, no cookie stealing, no FPS unlockers, and no
-free-form/unlisted Fast Flags. Input helpers use posted window messages and documented Win32 hooks.
+No DLL injection, no process-memory writes, no cookie stealing, no FPS unlockers (lowered caps
+only), and no free-form/unlisted Fast Flags. Input helpers use posted window messages and
+documented Win32 hooks.
 
 ## How to use
 
@@ -141,20 +163,25 @@ free-form/unlisted Fast Flags. Input helpers use posted window messages and docu
 6. **Launch manual client** opens an instance without an account (app home / manual login).
 7. Use the instance toolbar for **Arrange**, **Multi-View**, **Focus**, **Rejoin now**, **Kill**,
    **Kill all**, **Auto-rejoin on disconnect**, and **Rename window titles**. Right-click an
-   instance for borderless, ghost, quick zoom, next monitor, taskbar and RAM-trim actions.
-8. **Tools** contains Multi-View, Server Radar, Macros, vault export/import, diagnostics, language,
-   taskbar, window restore and the guidebook.
+   instance for borderless, ghost, quick zoom (F7), Turbo compact, Micro Stamp, turn off/restore
+   screens, next monitor, taskbar and RAM-trim actions.
+8. **Boost** applies one of the fixed performance profiles (and offers Deep RAM sweep / cache
+   flush). **Tools** contains Multi-View, Server Radar, Macros, vault export/import, diagnostics,
+   language, taskbar, window restore and the guidebook.
 9. **Settings** tabs:
    - **General:** client folder, max instances, theme, language, process priority, default place
      ID/link, launch behavior, tray/hotkeys, title template, diagnostics.
    - **Window layout:** mode, columns/rows, size, gap, auto-arrange, save/apply positions.
-   - **Graphics:** preset, renderer, DPI scaling, apply-on-launch, Custom options.
+   - **Graphics:** preset, renderer, lowered FPS cap, GlobalBasicSettings quality, mute/full mute,
+     Smooth Plastic, DPI scaling, apply-on-launch, Custom options.
    - **Auto-rejoin:** enable, delay, attempts, rename titles, auto-stop, rolling restart.
    - **Guard & automation:** kick handling, per-hour cap/cooldown, Anti-AFK, presence/freeze
      watchdogs, Auto Tap configuration.
    - **Integrations:** Discord/Telegram secrets, notification toggles, test message.
-   - **Performance & OS:** auto-trim, EcoQoS, default proxy, hardware scan, log cleanup, GPU
-     preference and Windows performance dialogs.
+   - **Performance & OS:** Boost profile, CPU ceiling/Job Object, E-core/background pinning,
+     Thermal Guard/Cool Mode, staggered launch and screen-off on launch, auto-trim, memory sweep,
+     Memory Safety Brake, memory priority, EcoQoS, hardware scan, default proxy, GPU preference,
+     pagefile/standby/page-combining admin helpers and Windows performance dialogs.
    - **Play Hub:** custom launcher exe, wave size/delay.
 
 Settings and accounts live in `%APPDATA%\GLuaMulti\settings.json` and `accounts.json`; macros live
@@ -178,6 +205,16 @@ notification endpoint, or a proxy you configure.
 - **Monitoring & auto-rejoin:** the app tails each instance's Roblox log for disconnect/join
   patterns and error codes, confirms a disconnect, kills the instance and relaunches it into the
   same target within configured limits.
+- **Graphics, GlobalBasicSettings & Smooth Plastic:** Fast Flags are written to allowlisted keys
+  only, with original files copied once to `*.gluamulti.bak` and restored on Default or when
+  overrides are turned off. `GlobalBasicSettings_13.xml` is patched from its backup for lowered
+  FPS caps, quality and mute; backups are kept until overrides are disabled. Smooth Plastic moves
+  only `.png`/`.dds` files under the two texture roots into a manifest-tracked backup folder and
+  restores them on demand — moved textures are never injected or edited.
+- **CPU & memory tuning:** Job Objects provide hard CPU rate caps via `SetInformationJobObject`;
+  EcoQoS, memory priority and affinity use documented Win32 process APIs, and Thermal Guard samples
+  CPU load with `GetSystemTimes` plus best-effort ACPI temperature. All changes are app-side and
+  react to settings changes or cooldown; nothing is injected or written to Roblox memory.
 - **Layout:** Roblox normally clamps its outer window to 816×638 px, but GLua Multi resizes with
   `SWP_NOSENDCHANGING` (bypassing the clamp) and uses a practical minimum cell of 480×320 px.
   Layouts fit the primary monitor's work area, including 3×3 on 1080p; grids that still cannot
@@ -192,9 +229,25 @@ notification endpoint, or a proxy you configure.
 - **Private server access-code lookup is best-effort.** Share links are resolved through the
   official resolve-link endpoint; otherwise the client falls back to `linkCode` /
   `privateServerId`. Roblox can change this at any time.
-- **Graphics Fast Flags only work if Roblox allows them.** Presets use only allowlisted flags;
-  unlisted flags (including FPS caps) are not implemented. Check the generated
-  `ClientAppSettings.json` after a Roblox update.
+- **Graphics Fast Flags and GlobalBasicSettings only work if Roblox allows them.** Presets use
+  only allowlisted flags; lowered FPS caps (8 / 10 / 15 / 30 / 60) are implemented as
+  `DFIntTaskSchedulerTargetFps` and `FramerateCap` in
+  `%LOCALAPPDATA%\Roblox\GlobalBasicSettings_13.xml`. No FPS unlocker, memory write or free-form
+  flag is implemented. Restart running clients after changes and check the generated
+  `ClientAppSettings.json` / GlobalBasicSettings backup after a Roblox update. Settings are
+  re-applied automatically when a file appears later, but apply/restore is best effort if Roblox
+  locks or rewrites the file.
+- **Smooth Plastic moves files in your client folder.** It is off by default and reversible, but
+  running clients can lock textures so some moves may be skipped; close clients before enabling.
+  Only `.png`/`.dds` files under `content\textures` and `PlatformContent\pc\textures` are moved —
+  `brdfLUT.dds`, `wangIndex.dds` and `ui` are always preserved.
+- **CPU, thermal, memory and admin helpers are best effort.** Job Object ceilings, E-core pinning,
+  Thermal Guard/Cool Mode, EcoQoS, memory priority and memory sweeps depend on Windows version,
+  process state and hardware; ACPI temperature may be unavailable (CPU-load threshold is still
+  used). Pagefile expand/restore, kernel standby sweep and page combining require elevation (UAC
+  prompt) and pagefile/page-combining changes take effect after a Windows restart. Hardware scan
+  uses DXGI with a registry fallback; safe-slot estimates are conservative guidance, not a
+  guarantee.
 - **Disconnect regexes and error codes are heuristic** and can change between Roblox versions; the
   process-exit fallback still triggers a rejoin.
 - **Proxy only covers app-side API calls.** Game traffic does not honour this setting.
@@ -228,7 +281,8 @@ Corporation; GLua Multi is not affiliated with or endorsed by Roblox Corporation
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build-release.ps1
 
 # core smoke test only (units, layout, graphics preset, Play Hub planner, vault,
-# 3 live instances, arrange, kill, lock cycle, fake auth, UI construction)
+# performance/migration/profile helpers, 3 live instances, arrange, kill, lock cycle,
+# fake auth, UI construction)
 .\.dotnet\dotnet.exe run --project .\tests\CoreSmoke\CoreSmoke.csproj -c Release
 ```
 
@@ -258,7 +312,14 @@ Bump `<Version>` / `<InformationalVersion>` / `<FileVersion>` in
 `EfficiencyMode`, `DefaultProxyProtected`, `DiscordEnabled`, `DiscordWebhookProtected`,
 `TelegramEnabled`, `TelegramTokenProtected`, `TelegramChatId`, `NotifyOnDisconnect`,
 `NotifyOnRejoin`, `NotifyOnExit`, `AutoTapButton`, `AutoTapIntervalMs`, `AutoTapJitterPercent`,
-`AutoTapHoldMs`, `AutoTapXPercent`, `AutoTapYPercent`, `MinimizeToTray`, `EnableHotkeys`.
+`AutoTapHoldMs`, `AutoTapXPercent`, `AutoTapYPercent`, `MinimizeToTray`, `EnableHotkeys`,
+`PerformanceProfile`, `FpsCap`, `GlobalQualityLevel`, `AudioMute`, `FullMute`, `SmoothPlastic`,
+`CustomSkipMips`, `CustomDisablePostFx`, `CustomSkipHighResMips`, `CustomDisableShadows`,
+`CustomDisableWind`, `CpuLimitMode`, `CpuLimitPercent`, `ECorePin`, `BackgroundCorePin`,
+`ThermalGuardEnabled`, `CoolModeEnabled`, `ThermalCpuThresholdPercent`, `ThermalTempThresholdC`,
+`MemorySweepEnabled`, `MemorySweepIntervalSeconds`, `MemorySafetyBrakeEnabled`, `MemoryBrakeFreeMb`,
+`MemoryBrakeProcessMb`, `MemoryPriority`, `KernelStandbySweepEnabled`, `StaggeredLaunchEnabled`,
+`StaggerDelayMs`, `ScreenOffOnLaunch`, `GpuPreference`.
 
 Per-account fields in `accounts.json`: `Squad`, `Tag`, `Note`, `ProxyProtected`, `PreferredSlot`,
 `PriorityOverride`, `GraphicsPresetOverride` (empty = follow Settings).

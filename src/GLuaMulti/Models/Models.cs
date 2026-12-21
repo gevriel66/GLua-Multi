@@ -191,6 +191,53 @@ public sealed class AppSettings
     /// <summary>Apply Windows EcoQoS / efficiency mode to Roblox processes (best effort, app-side only).</summary>
     public bool EfficiencyMode { get; set; }
 
+    // BloxCloner-style performance features (all explicit, reversible and app-side only).
+    /// <summary>Default Visuals | Balanced 30 FPS | Silent Multi-Run | Feather Texture | Zero-GPU Stealth</summary>
+    public string PerformanceProfile { get; set; } = "Default Visuals";
+    /// <summary>0 = off (Roblox default); lowered caps only: 8, 10, 15, 30, 60. Never an FPS unlocker.</summary>
+    public int FpsCap { get; set; }
+    /// <summary>0 = leave Roblox's GraphicsQualityLevel alone; 1..10 overrides it in GlobalBasicSettings_13.xml.</summary>
+    public int GlobalQualityLevel { get; set; }
+    public bool AudioMute { get; set; }
+    public bool FullMute { get; set; }
+    /// <summary>Move heavy texture files to a backup folder (keeps brdfLUT/wangIndex/ui).</summary>
+    public bool SmoothPlastic { get; set; }
+
+    // Additional shader/texture flags for the Custom graphics preset.
+    public bool CustomSkipMips { get; set; }
+    public bool CustomDisablePostFx { get; set; }
+    public bool CustomSkipHighResMips { get; set; }
+    public bool CustomDisableShadows { get; set; }
+    public bool CustomDisableWind { get; set; }
+
+    // CPU ceiling with Job Objects, E-core pinning and thermal guard.
+    /// <summary>Off | PerAccount | Total</summary>
+    public string CpuLimitMode { get; set; } = "Off";
+    public int CpuLimitPercent { get; set; } = 35;
+    public bool ECorePin { get; set; }
+    public bool BackgroundCorePin { get; set; }
+    public bool ThermalGuardEnabled { get; set; }
+    public bool CoolModeEnabled { get; set; }
+    public int ThermalCpuThresholdPercent { get; set; } = 80;
+    public int ThermalTempThresholdC { get; set; } = 85;
+
+    // Memory tools.
+    public bool MemorySweepEnabled { get; set; }
+    public int MemorySweepIntervalSeconds { get; set; } = 15;
+    public bool MemorySafetyBrakeEnabled { get; set; }
+    public int MemoryBrakeFreeMb { get; set; } = 800;
+    public int MemoryBrakeProcessMb { get; set; } = 1800;
+    /// <summary>Normal | Low | VeryLow</summary>
+    public string MemoryPriority { get; set; } = "Normal";
+    public bool KernelStandbySweepEnabled { get; set; }
+
+    // Launch / window integration.
+    public bool StaggeredLaunchEnabled { get; set; }
+    public int StaggerDelayMs { get; set; } = 1200;
+    public bool ScreenOffOnLaunch { get; set; }
+    /// <summary>Auto | HighPerformance | PowerSaving (UI labels: Auto / dGPU / iGPU)</summary>
+    public string GpuPreference { get; set; } = "Auto";
+
     // Per-account / default proxy (DPAPI protected)
     public string DefaultProxyProtected { get; set; } = "";
 
@@ -278,6 +325,15 @@ public sealed class LiveInstance
     public bool IsCustomClient { get; init; }
     public DateTime? LastMemoryTrimUtc { get; set; }
     public int? LastRejoinCode { get; set; }
+    internal string ScaleMode { get; set; } = "";
+    internal bool AffinityPinned { get; set; }
+    internal ulong OriginalAffinity { get; set; }
+    internal bool BackgroundPinned { get; set; }
+    internal DateTime LastCpuTuneUtc { get; set; }
+    internal bool CoolModeMarked { get; set; }
+    internal long LastMemoryBrakeUtcTicks { get; set; }
+    internal IntPtr CpuJob { get; set; }
+    internal bool SharedCpuJobActive { get; set; }
 
     internal System.Diagnostics.Process? Process { get; set; }
     internal bool TitleRenamed { get; set; }

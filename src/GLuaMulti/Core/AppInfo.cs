@@ -5,7 +5,7 @@ namespace GLuaMulti.Core;
 /// <summary>Application metadata and schema versions.</summary>
 public static class AppInfo
 {
-    public const int SettingsVersion = 3;
+    public const int SettingsVersion = 4;
     public const int AccountsVersion = 3;
     public const string DefaultWindowTitleTemplate = "{label} · Slot {slot} · PID {pid}";
 

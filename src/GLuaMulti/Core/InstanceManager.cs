@@ -36,6 +36,24 @@ public sealed class InstanceManager : IDisposable
     private DateTime? _arrangeAtUtc;
     private IntPtr _focusHwnd;
     private string _graphicsSignature = "";
+    private string _globalSignature = "";
+
+    private readonly ThermalGuard _thermal = new();
+    private CpuTopology? _topology;
+    private IntPtr _sharedCpuJob;
+    private DateTime _nextMemorySweepUtc = DateTime.MinValue;
+    private DateTime _nextMemoryBrakeUtc = DateTime.MinValue;
+    private DateTime _nextThermalUtc = DateTime.MinValue;
+    private DateTime _nextBackgroundPinUtc = DateTime.MinValue;
+    private DateTime _lastStaggerUtc = DateTime.MinValue;
+    private DateTime _lastBrakeNoticeUtc = DateTime.MinValue;
+    private DateTime _nextKernelSweepUtc = DateTime.MinValue;
+    private DateTime _lastKernelSweepWarnUtc = DateTime.MinValue;
+
+    /// <summary>Latest CPU load / temperature sample used by Thermal Guard (polled by Settings).</summary>
+    public ThermalSample LastThermal { get; private set; } = new(0, null, DateTime.MinValue);
+
+    private CpuTopology Topology => _topology ??= CpuTools.DetectTopology();
 
     private DateTime _nextAntiAfkUtc = DateTime.MinValue;
     private DateTime _nextTrimUtc = DateTime.MinValue;
@@ -155,6 +173,18 @@ public sealed class InstanceManager : IDisposable
         await _launchGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            if (_settings.StaggeredLaunchEnabled && _lastStaggerUtc != DateTime.MinValue)
+            {
+                int delayMs = Math.Clamp(_settings.StaggerDelayMs, 0, 60000);
+                if (delayMs > 0)
+                {
+                    double elapsed = (DateTime.UtcNow - _lastStaggerUtc).TotalMilliseconds;
+                    int wait = (int)Math.Ceiling(delayMs - elapsed);
+                    if (wait > 0) await Task.Delay(wait, ct).ConfigureAwait(false);
+                }
+            }
+            _lastStaggerUtc = DateTime.UtcNow;
+
             int? slotPin = preferredSlot ?? (account is { PreferredSlot: > 0 } ? account.PreferredSlot : null);
             int slot = AllocateSlot(slotPin);
             if (slot < 0)
@@ -228,6 +258,7 @@ public sealed class InstanceManager : IDisposable
                 _instances.Add(inst);
                 _runStartedUtc ??= startedUtc;
             }
+            ApplyLaunchTuning(inst, proc);
             if (_settings.RollingRestartMinutes > 0 && _nextRollingUtc == DateTime.MinValue)
                 _nextRollingUtc = startedUtc.AddMinutes(_settings.RollingRestartMinutes);
 
@@ -268,9 +299,23 @@ public sealed class InstanceManager : IDisposable
             : WithPreset(_settings, preset);
 
         var signature = _client.Folder.ToLowerInvariant() + "|" + GraphicsPreset.Signature(effective);
-        if (signature == _graphicsSignature) return;
-        GraphicsPreset.Apply(effective, _client);
-        _graphicsSignature = signature;
+        if (signature != _graphicsSignature)
+        {
+            var (gOk, _) = GraphicsPreset.Apply(effective, _client);
+            if (gOk) _graphicsSignature = signature;
+        }
+
+        if (_client.IsValid)
+        {
+            var globalSig = RobloxGlobalSettings.Signature(effective);
+            if (globalSig != _globalSignature)
+            {
+                var (rOk, _) = RobloxGlobalSettings.Apply(effective);
+                if (rOk) _globalSignature = globalSig;
+            }
+            if (effective.SmoothPlastic && !SmoothPlasticMode.IsApplied(_client.Folder))
+                SmoothPlasticMode.Apply(_client.Folder, true);
+        }
     }
 
     private static AppSettings WithPreset(AppSettings source, string preset)
@@ -280,7 +325,7 @@ public sealed class InstanceManager : IDisposable
         return copy;
     }
 
-    private void ApplyProcessPriority(Process proc, string? accountOverride)
+    private void ApplyProcessPriority(Process proc, string? accountOverride, bool enforceEcoQos = true)
     {
         try
         {
@@ -291,10 +336,296 @@ public sealed class InstanceManager : IDisposable
         {
             // Priority is a best-effort optimization; the process may have already exited.
         }
-        if (_settings.EfficiencyMode)
+        try
         {
-            try { MemoryTools.ApplyEcoQoS(proc.Id); } catch { /* best effort */ }
+            if (_settings.EfficiencyMode) MemoryTools.ApplyEcoQoS(proc.Id);
+            else if (enforceEcoQos) MemoryTools.ClearEcoQoS(proc.Id);
         }
+        catch { /* best effort */ }
+    }
+
+    private void ApplyLaunchTuning(LiveInstance inst, Process proc)
+    {
+        try { ApplyCpuJob(inst, proc); } catch { /* best effort */ }
+        try { ApplyAffinity(inst, proc); } catch { /* best effort */ }
+        try
+        {
+            var priority = (_settings.MemoryPriority ?? "Normal").Trim();
+            if (!priority.Equals("Normal", StringComparison.OrdinalIgnoreCase))
+                MemoryTools.SetMemoryPriority(proc.Id, priority);
+        }
+        catch { /* best effort */ }
+    }
+
+    private void ApplyCpuJob(LiveInstance inst, Process proc)
+    {
+        string mode = (_settings.CpuLimitMode ?? "Off").Trim();
+        bool total = mode.Equals("Total", StringComparison.OrdinalIgnoreCase);
+        bool perAccount = mode.Equals("PerAccount", StringComparison.OrdinalIgnoreCase);
+        int pct = Math.Clamp(_settings.CpuLimitPercent, 1, 100);
+
+        if (!total && !perAccount)
+        {
+            // Job Objects cannot be detached from a live process; 100% effectively removes the cap.
+            if (inst.CpuJob != IntPtr.Zero) CpuTools.SetJobCpuRate(inst.CpuJob, 100);
+            if (_sharedCpuJob != IntPtr.Zero) CpuTools.SetJobCpuRate(_sharedCpuJob, 100);
+            return;
+        }
+
+        if (!total)
+        {
+            // PerAccount: relax the shared total job while one Job Object per instance is active.
+            if (_sharedCpuJob != IntPtr.Zero) CpuTools.SetJobCpuRate(_sharedCpuJob, 100);
+            if (inst.CpuJob != IntPtr.Zero)
+            {
+                CpuTools.SetJobCpuRate(inst.CpuJob, pct);
+                return;
+            }
+            var job = CpuTools.CreateCpuLimitJob(pct);
+            if (job == IntPtr.Zero) return;
+            if (CpuTools.AssignProcessToJob(job, proc)) inst.CpuJob = job;
+            else CpuTools.CloseJob(job);
+            return;
+        }
+
+        // Total: one shared Job Object covers every Roblox process.
+        if (_sharedCpuJob == IntPtr.Zero)
+            _sharedCpuJob = CpuTools.CreateCpuLimitJob(pct);
+        else
+            CpuTools.SetJobCpuRate(_sharedCpuJob, pct);
+
+        if (_sharedCpuJob != IntPtr.Zero && inst.SharedCpuJobActive)
+        {
+            // Already attached to the shared job; neutralize any leftover fallback job cap.
+            if (inst.CpuJob != IntPtr.Zero) CpuTools.SetJobCpuRate(inst.CpuJob, 100);
+            return;
+        }
+        if (_sharedCpuJob != IntPtr.Zero && CpuTools.AssignProcessToJob(_sharedCpuJob, proc))
+        {
+            inst.SharedCpuJobActive = true;
+            if (inst.CpuJob != IntPtr.Zero) CpuTools.SetJobCpuRate(inst.CpuJob, 100);
+            return;
+        }
+        // Fallback when a process cannot join the shared job: per-instance share of the total.
+        int active = Math.Max(1, ActiveCount);
+        int share = Math.Max(1, pct / active);
+        if (inst.CpuJob != IntPtr.Zero)
+        {
+            CpuTools.SetJobCpuRate(inst.CpuJob, share);
+            return;
+        }
+        var fallback = CpuTools.CreateCpuLimitJob(share);
+        if (fallback != IntPtr.Zero)
+        {
+            if (CpuTools.AssignProcessToJob(fallback, proc)) inst.CpuJob = fallback;
+            else CpuTools.CloseJob(fallback);
+        }
+    }
+
+    private void ApplyThermalCpuCaps(List<LiveInstance> alive, bool hot)
+    {
+        string mode = (_settings.CpuLimitMode ?? "Off").Trim();
+        bool total = mode.Equals("Total", StringComparison.OrdinalIgnoreCase);
+        bool perAccount = mode.Equals("PerAccount", StringComparison.OrdinalIgnoreCase);
+        int hotCap = ThermalGuard.HotCpuCapPercent(_settings.CoolModeEnabled);
+        if (!total && !perAccount)
+        {
+            // No user CPU ceiling: still apply a temporary thermal cap via per-instance Job Objects
+            // while hot, and relax it to 100% once temperatures recover.
+            foreach (var inst in alive)
+            {
+                if (hot)
+                {
+                    if (inst.CpuJob == IntPtr.Zero)
+                    {
+                        var proc = inst.Process;
+                        if (proc == null || SafeHasExited(proc)) continue;
+                        var job = CpuTools.CreateCpuLimitJob(hotCap);
+                        if (job != IntPtr.Zero)
+                        {
+                            if (CpuTools.AssignProcessToJob(job, proc)) inst.CpuJob = job;
+                            else CpuTools.CloseJob(job);
+                        }
+                    }
+                    else
+                    {
+                        CpuTools.SetJobCpuRate(inst.CpuJob, hotCap);
+                    }
+                }
+                else if (inst.CpuJob != IntPtr.Zero)
+                {
+                    CpuTools.SetJobCpuRate(inst.CpuJob, 100);
+                }
+            }
+            return;
+        }
+
+        int pct = Math.Clamp(_settings.CpuLimitPercent, 1, 100);
+        if (hot) pct = Math.Min(pct, hotCap);
+
+        if (total && _sharedCpuJob != IntPtr.Zero)
+            CpuTools.SetJobCpuRate(_sharedCpuJob, pct);
+
+        int perInstance = perAccount ? pct : Math.Max(1, pct / Math.Max(1, alive.Count));
+        if (hot && !perAccount) perInstance = Math.Min(perInstance, hotCap);
+        foreach (var inst in alive)
+        {
+            if (inst.CpuJob != IntPtr.Zero)
+                CpuTools.SetJobCpuRate(inst.CpuJob, perInstance);
+        }
+    }
+
+    private void RestoreCoolMode(List<LiveInstance> alive, ref bool changed)
+    {
+        var marked = alive.Where(i => i.CoolModeMarked).ToList();
+        if (marked.Count == 0) return;
+        foreach (var inst in marked)
+        {
+            inst.CoolModeMarked = false;
+            try
+            {
+                if (inst.Process != null && !SafeHasExited(inst.Process))
+                    ApplyProcessPriority(inst.Process, inst.PriorityOverride);
+            }
+            catch { /* best effort */ }
+            changed = true;
+        }
+        try { ApplyThermalCpuCaps(alive, hot: false); } catch { /* best effort */ }
+    }
+
+    private void ApplyAffinity(LiveInstance inst, Process proc)
+    {
+        if (!_settings.ECorePin) return;
+        var topo = Topology;
+        if (!topo.IsHybrid || topo.EfficiencyMask == 0) return;
+        if (inst.OriginalAffinity == 0 && CpuTools.TryGetAffinity(proc.Id, out var original))
+            inst.OriginalAffinity = original;
+        if (CpuTools.SetAffinity(proc.Id, topo.EfficiencyMask))
+            inst.AffinityPinned = true;
+    }
+
+    private void CloseInstanceJob(LiveInstance inst)
+    {
+        if (inst.CpuJob != IntPtr.Zero)
+        {
+            CpuTools.CloseJob(inst.CpuJob);
+            inst.CpuJob = IntPtr.Zero;
+        }
+        inst.SharedCpuJobActive = false;
+    }
+
+    /// <summary>Re-applies priorities, CPU ceilings, memory priority, affinity and thermal state to running instances.</summary>
+    public string ApplyPerformanceTuningToAll()
+    {
+        List<LiveInstance> list;
+        lock (_gate) list = _instances.Where(i => i.State != InstanceState.Exited).ToList();
+        if (list.Count == 0) return "No running instances to retune.";
+        int tuned = 0, failed = 0;
+        var topo = Topology;
+        foreach (var inst in list)
+        {
+            var proc = inst.Process;
+            if (proc == null || SafeHasExited(proc)) continue;
+            try
+            {
+                ApplyProcessPriority(proc, inst.PriorityOverride);
+                ApplyCpuJob(inst, proc);
+                if (_settings.ECorePin && topo.IsHybrid && topo.EfficiencyMask != 0)
+                {
+                    ApplyAffinity(inst, proc);
+                }
+                else if (inst.AffinityPinned || inst.BackgroundPinned)
+                {
+                    // Turning off E-Core pinning / background pin restores the process mask;
+                    // BackgroundCorePin will re-pin minimized/ghosted windows on its next tick.
+                    ulong restore = inst.OriginalAffinity != 0 ? inst.OriginalAffinity : topo.AllMask;
+                    if (CpuTools.SetAffinity(proc.Id, restore))
+                    {
+                        inst.AffinityPinned = false;
+                        inst.BackgroundPinned = false;
+                    }
+                }
+                string memPriority = (_settings.MemoryPriority ?? "Normal").Trim();
+                MemoryTools.SetMemoryPriority(proc.Id, memPriority.Length == 0 ? "Normal" : memPriority);
+                inst.CoolModeMarked = false;
+                inst.PriorityAppliedUtc = DateTime.UtcNow;
+                tuned++;
+            }
+            catch { failed++; }
+        }
+        return $"Tuning applied to {tuned}/{list.Count} running instance(s)" + (failed > 0 ? $" ({failed} failed)" : "") + ".";
+    }
+
+    /// <summary>
+    /// Unified Performance Mode: applies a Boost profile to settings, writes the allowlisted
+    /// graphics flags / GlobalBasicSettings / Smooth Plastic state and retunes running instances.
+    /// </summary>
+    public (bool Ok, string Detail) ActivatePerformanceProfile(string profileName)
+    {
+        var profile = PerformanceProfiles.ApplyToSettings(_settings, profileName);
+        var parts = new List<string> { profile.Name };
+        bool ok = true;
+
+        if (_client.IsValid)
+        {
+            var (gOk, gDetail) = GraphicsPreset.Apply(_settings, _client);
+            ok &= gOk;
+            if (gOk) _graphicsSignature = _client.Folder.ToLowerInvariant() + "|" + GraphicsPreset.Signature(_settings);
+            var (rOk, rDetail) = RobloxGlobalSettings.Apply(_settings);
+            ok &= rOk || rDetail.Contains("not found", StringComparison.OrdinalIgnoreCase);
+            if (rOk) _globalSignature = RobloxGlobalSettings.Signature(_settings);
+            var (sOk, sDetail) = SmoothPlasticMode.Apply(_client.Folder, _settings.SmoothPlastic);
+            ok &= sOk;
+            parts.Add(gOk ? "graphics applied" : "graphics failed: " + gDetail.Replace('\n', ' '));
+            parts.Add(rDetail);
+            parts.Add(sDetail);
+        }
+        else
+        {
+            var (rOk, rDetail) = RobloxGlobalSettings.Apply(_settings);
+            if (rOk) _globalSignature = RobloxGlobalSettings.Signature(_settings);
+            parts.Add(rDetail);
+        }
+
+        parts.Add(ApplyPerformanceTuningToAll());
+        LastNotice = "Profile active: " + profile.Name + ".";
+        return (ok, string.Join("; ", parts));
+    }
+
+    /// <summary>Deep RAM sweep: trim every running instance and optionally purge standby lists.</summary>
+    public (int Trimmed, string Detail) DeepRamSweep()
+    {
+        int trimmed = TrimAll();
+        var (ok, detail) = MemoryTools.PurgeStandbyList(alsoEmptyWorkingSets: false);
+        return (trimmed, $"Trimmed {trimmed} working set(s). " + detail);
+    }
+
+    public int TrimAll()
+    {
+        int trimmed = 0;
+        List<LiveInstance> list;
+        lock (_gate) list = _instances.Where(i => i.State != InstanceState.Exited).ToList();
+        foreach (var inst in list)
+        {
+            if (MemoryTools.TrimWorkingSet(inst.Pid))
+            {
+                inst.LastMemoryTrimUtc = DateTime.UtcNow;
+                trimmed++;
+            }
+        }
+        if (trimmed > 0) Changed?.Invoke();
+        return trimmed;
+    }
+
+    public int SetAllScreensOff(bool off)
+    {
+        int count = 0;
+        foreach (var inst in Snapshot().Where(i => i.Hwnd != IntPtr.Zero && Native.IsWindow(i.Hwnd)))
+        {
+            WindowTools.SetGhost(inst.Hwnd, off);
+            count++;
+        }
+        return count;
     }
 
     private int AllocateSlot(int? preferred)
@@ -351,6 +682,7 @@ public sealed class InstanceManager : IDisposable
                 inst.State = InstanceState.Exited;
                 inst.ExitedUtc = DateTime.UtcNow;
                 inst.Hwnd = IntPtr.Zero;
+                CloseInstanceJob(inst);
                 inst.StatusNote = inst.UserStopRequested
                     ? "Stopped"
                     : (inst.LastErrorLabel.Length > 0 ? inst.LastErrorLabel : "Process exited");
@@ -365,9 +697,10 @@ public sealed class InstanceManager : IDisposable
             }
 
             // Roblox can reset its own priority during startup; keep the configured class applied.
-            if (proc != null && (DateTime.UtcNow - inst.PriorityAppliedUtc).TotalSeconds >= 3)
+            // While Thermal Guard's cool mode is active it owns the process priority and EcoQoS state.
+            if (proc != null && !inst.CoolModeMarked && (DateTime.UtcNow - inst.PriorityAppliedUtc).TotalSeconds >= 3)
             {
-                ApplyProcessPriority(proc, inst.PriorityOverride);
+                ApplyProcessPriority(proc, inst.PriorityOverride, enforceEcoQos: false);
                 inst.PriorityAppliedUtc = DateTime.UtcNow;
             }
 
@@ -381,6 +714,7 @@ public sealed class InstanceManager : IDisposable
                     inst.State = inst.PlaceId.HasValue ? InstanceState.Joining : InstanceState.InApp;
                     inst.WindowTitle = Native.GetWindowTitle(h);
                     if (_settings.RenameWindowTitles) ApplyTitle(inst);
+                    if (_settings.ScreenOffOnLaunch) WindowTools.SetGhost(h, true);
                     changed = true;
                     windowAppeared = true;
                 }
@@ -478,6 +812,7 @@ public sealed class InstanceManager : IDisposable
         }
 
         ApplyAntiAfkAndTrim(list, now, ref changed);
+        ApplyPerformanceMonitoring(list, now, ref changed);
 
         if (now >= _nextPresenceUtc)
         {
@@ -551,6 +886,164 @@ public sealed class InstanceManager : IDisposable
                     }
                 }
                 catch { /* best effort */ }
+            }
+        }
+    }
+
+    private void ApplyPerformanceMonitoring(List<LiveInstance> list, DateTime now, ref bool changed)
+    {
+        var alive = list.Where(i => i.State != InstanceState.Exited).ToList();
+
+        // 15s-style memory sweep (separate interval from Auto-trim).
+        if (_settings.MemorySweepEnabled && now >= _nextMemorySweepUtc)
+        {
+            _nextMemorySweepUtc = now.AddSeconds(Math.Clamp(_settings.MemorySweepIntervalSeconds, 5, 3600));
+            foreach (var inst in alive)
+            {
+                try
+                {
+                    if (MemoryTools.TrimWorkingSet(inst.Pid))
+                    {
+                        inst.LastMemoryTrimUtc = now;
+                        changed = true;
+                    }
+                }
+                catch { /* best effort */ }
+            }
+        }
+
+        // Memory Safety Brake: trim + EcoQoS + VeryLow memory priority under pressure.
+        if (now >= _nextMemoryBrakeUtc)
+        {
+            _nextMemoryBrakeUtc = now.AddSeconds(10);
+            bool brakeEnabled = _settings.MemorySafetyBrakeEnabled;
+            var mem = MemoryTools.GetSnapshot();
+            bool lowFree = brakeEnabled && MemoryTools.IsMemoryPressure(mem.AvailableMb, _settings.MemoryBrakeFreeMb);
+            int processThreshold = Math.Clamp(_settings.MemoryBrakeProcessMb, 256, 65536);
+            int braked = 0;
+            foreach (var inst in alive)
+            {
+                try
+                {
+                    long ws = MemoryTools.WorkingSetMb(inst.Pid);
+                    if (brakeEnabled && (lowFree || ws > processThreshold))
+                    {
+                        MemoryTools.TrimWorkingSet(inst.Pid);
+                        MemoryTools.ApplyEcoQoS(inst.Pid);
+                        MemoryTools.SetMemoryPriority(inst.Pid, "VeryLow");
+                        inst.LastMemoryBrakeUtcTicks = now.Ticks;
+                        inst.LastMemoryTrimUtc = now;
+                        braked++;
+                        changed = true;
+                    }
+                    else if (inst.LastMemoryBrakeUtcTicks != 0 &&
+                             now.Ticks - inst.LastMemoryBrakeUtcTicks > TimeSpan.FromSeconds(30).Ticks)
+                    {
+                        var priority = (_settings.MemoryPriority ?? "Normal").Trim();
+                        MemoryTools.SetMemoryPriority(inst.Pid, priority.Length == 0 ? "Normal" : priority);
+                        if (!_settings.EfficiencyMode && !inst.CoolModeMarked)
+                            MemoryTools.ClearEcoQoS(inst.Pid);
+                        inst.LastMemoryBrakeUtcTicks = 0;
+                        changed = true;
+                    }
+                }
+                catch { /* best effort */ }
+            }
+            if (braked > 0 && (now - _lastBrakeNoticeUtc).TotalSeconds > 20)
+            {
+                _lastBrakeNoticeUtc = now;
+                LastNotice = $"Memory Safety Brake: trimmed {braked} instance(s) (free RAM {mem.AvailableMb} MB).";
+            }
+        }
+
+        // Optional automatic kernel standby-list sweep (silent best effort; only when running elevated).
+        if (_settings.KernelStandbySweepEnabled && now >= _nextKernelSweepUtc)
+        {
+            _nextKernelSweepUtc = now.AddSeconds(60);
+            if (OsTweaks.IsAdministrator())
+            {
+                var (sweepOk, sweepDetail) = MemoryTools.PurgeStandbyList(alsoEmptyWorkingSets: false);
+                if (sweepOk) LastNotice = "Kernel standby sweep: " + sweepDetail;
+            }
+            else if ((now - _lastKernelSweepWarnUtc).TotalMinutes >= 15)
+            {
+                _lastKernelSweepWarnUtc = now;
+                LastNotice = "Kernel standby sweep skipped: restart GLua Multi as administrator to enable it.";
+            }
+        }
+
+        // Thermal Guard / Cool Mode.
+        bool thermalEnabled = _settings.ThermalGuardEnabled || _settings.CoolModeEnabled;
+        if (!thermalEnabled)
+        {
+            // Settings may have turned Thermal Guard / Cool Mode off while instances were still marked cool.
+            RestoreCoolMode(alive, ref changed);
+            _nextThermalUtc = DateTime.MinValue;
+        }
+        else if (now >= _nextThermalUtc)
+        {
+            _nextThermalUtc = now.AddSeconds(5);
+            var sample = _thermal.Sample();
+            LastThermal = sample;
+            bool hot = _thermal.IsHot(sample, _settings.ThermalCpuThresholdPercent, _settings.ThermalTempThresholdC,
+                _settings.CoolModeEnabled);
+            if (hot)
+            {
+                foreach (var inst in alive)
+                {
+                    if (inst.CoolModeMarked) continue;
+                    inst.CoolModeMarked = true;
+                    try
+                    {
+                        if (inst.Process != null && !SafeHasExited(inst.Process))
+                        {
+                            MemoryTools.ApplyEcoQoS(inst.Pid);
+                            inst.Process.PriorityClass = ProcessPriorityClass.Idle;
+                        }
+                    }
+                    catch { /* best effort */ }
+                    changed = true;
+                }
+                try { ApplyThermalCpuCaps(alive, hot: true); } catch { /* best effort */ }
+                if (_settings.CoolModeEnabled)
+                    LastNotice = "Thermal Guard: cool mode active (" + sample.Summary + ").";
+            }
+            else
+            {
+                RestoreCoolMode(alive, ref changed);
+            }
+        }
+
+        // BackgroundCorePin: keep minimized/ghosted windows on E-cores when a hybrid CPU is detected.
+        if (_settings.BackgroundCorePin && now >= _nextBackgroundPinUtc)
+        {
+            var topo = Topology;
+            if (topo.IsHybrid && topo.EfficiencyMask != 0)
+            {
+                _nextBackgroundPinUtc = now.AddSeconds(3);
+                foreach (var inst in alive)
+                {
+                    if (inst.Hwnd == IntPtr.Zero) continue;
+                    try
+                    {
+                        bool background = WindowTools.IsGhosted(inst.Hwnd) || WindowTools.IsMinimized(inst.Hwnd);
+                        if (background && !inst.BackgroundPinned)
+                        {
+                            if (inst.OriginalAffinity == 0 && CpuTools.TryGetAffinity(inst.Pid, out var original))
+                                inst.OriginalAffinity = original;
+                            if (CpuTools.SetAffinity(inst.Pid, topo.EfficiencyMask))
+                                inst.BackgroundPinned = true;
+                        }
+                        else if (!background && inst.BackgroundPinned)
+                        {
+                            ulong restore = inst.OriginalAffinity != 0 ? inst.OriginalAffinity : topo.AllMask;
+                            if (_settings.ECorePin) restore = topo.EfficiencyMask;
+                            if (CpuTools.SetAffinity(inst.Pid, restore))
+                                inst.BackgroundPinned = false;
+                        }
+                    }
+                    catch { /* best effort */ }
+                }
             }
         }
     }
@@ -1073,5 +1566,14 @@ public sealed class InstanceManager : IDisposable
     {
         _timer.Dispose();
         _launchGate.Dispose();
+        lock (_gate)
+        {
+            foreach (var inst in _instances) CloseInstanceJob(inst);
+        }
+        if (_sharedCpuJob != IntPtr.Zero)
+        {
+            CpuTools.CloseJob(_sharedCpuJob);
+            _sharedCpuJob = IntPtr.Zero;
+        }
     }
 }

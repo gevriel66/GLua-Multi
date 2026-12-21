@@ -17,10 +17,16 @@ public static class GraphicsPreset
 
     public static readonly string[] Presets = { Default, Low, Minimal, Custom };
     public static readonly string[] Renderers = { "Auto", "D3D11", "Vulkan", "OpenGL" };
+    /// <summary>Lowered frame caps only; 0 = off/default. Never an unlocker.</summary>
+    public static readonly int[] FpsCaps = { 0, 8, 10, 15, 30, 60 };
+
+    public static int NormalizeFpsCap(int cap) => FpsCaps.Contains(cap) ? cap : 0;
 
     public static string Signature(AppSettings s) => string.Join("|", s.GraphicsPreset, s.GraphicsRenderer,
         s.GraphicsDisableDpiScale, s.CustomRenderQuality, s.CustomTextureLowest, s.CustomDisableMsaa,
-        s.CustomDisableGrass, s.CustomPauseVoxelizer, s.CustomGraySky, s.CustomReduceCsgDetail);
+        s.CustomDisableGrass, s.CustomPauseVoxelizer, s.CustomGraySky, s.CustomReduceCsgDetail,
+        NormalizeFpsCap(s.FpsCap), s.CustomSkipMips, s.CustomDisablePostFx, s.CustomSkipHighResMips,
+        s.CustomDisableShadows, s.CustomDisableWind);
 
     private const string Marker = "_GLuaMultiPreset";
     private const string BackupSuffix = ".gluamulti.bak";
@@ -51,7 +57,7 @@ public static class GraphicsPreset
         return (allOk, string.Join("\n", parts));
     }
 
-    private static Dictionary<string, object> BuildFlags(AppSettings s)
+    public static Dictionary<string, object> BuildFlags(AppSettings s)
     {
         var flags = new Dictionary<string, object>();
         var preset = LaunchPolicy.NormalizePreset(s.GraphicsPreset);
@@ -60,12 +66,10 @@ public static class GraphicsPreset
         {
             AddLowFlags(flags);
             if (preset == Minimal) AddMinimalFlags(flags);
-            flags[Marker] = preset;
         }
         else if (preset == Custom)
         {
             AddCustomFlags(flags, s);
-            flags[Marker] = Custom;
         }
 
         switch (s.GraphicsRenderer)
@@ -76,6 +80,9 @@ public static class GraphicsPreset
         }
 
         if (s.GraphicsDisableDpiScale) flags["DFFlagDisableDPIScale"] = "True";
+        int fpsCap = NormalizeFpsCap(s.FpsCap);
+        if (fpsCap > 0) flags["DFIntTaskSchedulerTargetFps"] = fpsCap.ToString();
+        if (flags.Count > 0) flags[Marker] = preset;
         return flags;
     }
 
@@ -124,6 +131,15 @@ public static class GraphicsPreset
             flags["DFIntCSGLevelOfDetailSwitchingDistanceL23"] = "0";
             flags["DFIntCSGLevelOfDetailSwitchingDistanceL34"] = "0";
         }
+        if (s.CustomSkipMips) flags["FIntDebugTextureManagerSkipMips"] = "4";
+        if (s.CustomDisablePostFx) flags["FFlagDisablePostFx"] = "True";
+        if (s.CustomSkipHighResMips)
+        {
+            flags["DFFlagSkipHighResolutiontextureMipsOnLowMemoryDevices"] = "True";
+            flags["DFFlagSkipHighResolutiontextureMipsOnLowMemoryDevices2"] = "True";
+        }
+        if (s.CustomDisableShadows) flags["FIntRenderShadowIntensity"] = "0";
+        if (s.CustomDisableWind) flags["FFlagGlobalWindRendering"] = "False";
     }
 
     private static IEnumerable<string> TargetPaths(ClientContext client)

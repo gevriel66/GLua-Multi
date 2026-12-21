@@ -13,6 +13,7 @@ public sealed class MainForm : Form
     private const int HotkeyClone = 2;
     private const int HotkeyRecord = 3;
     private const int HotkeyPlay = 4;
+    private const int HotkeyQuickZoom = 5;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
@@ -34,6 +35,7 @@ public sealed class MainForm : Form
     private readonly Button _btnTheme = new();
     private readonly Button _btnSettings = new();
     private readonly Button _btnPlayHub = new();
+    private readonly Button _btnBoost = new();
     private readonly Button _btnTools = new();
 
     // accounts
@@ -262,17 +264,18 @@ public sealed class MainForm : Form
         };
 
         Configure(_btnSettings, "Settings", 96, (_, _) => OpenSettings(), accent: true);
+        Configure(_btnBoost, "Boost ▾", 88, (_, _) => ShowBoostMenu(), accent: true);
         Configure(_btnTools, "Tools ▾", 92, (_, _) => ShowToolsMenu());
         Configure(_btnPlayHub, "Play Hub", 92, (_, _) => OpenPlayHub(), accent: true);
         Configure(_btnTheme, "Theme: Dark", 112, (_, _) => ToggleTheme());
         Configure(_btnBrowse, "Change folder…", 128, (_, _) => BrowseClientFolder());
 
-        foreach (var b in new[] { _btnSettings, _btnTools, _btnPlayHub, _btnTheme, _btnBrowse })
+        foreach (var b in new[] { _btnSettings, _btnBoost, _btnTools, _btnPlayHub, _btnTheme, _btnBrowse })
         {
             b.Margin = new Padding(6, 0, 0, 0);
             b.UseVisualStyleBackColor = false;
         }
-        actions.Controls.AddRange(new Control[] { _btnSettings, _btnTools, _btnPlayHub, _btnTheme, _btnBrowse });
+        actions.Controls.AddRange(new Control[] { _btnSettings, _btnBoost, _btnTools, _btnPlayHub, _btnTheme, _btnBrowse });
 
         grid.Controls.Add(_lblTitle, 0, 0);
         grid.Controls.Add(_lblSubtitle, 0, 1);
@@ -383,8 +386,12 @@ public sealed class MainForm : Form
         instMenu.Items.Add("Rejoin now", null, (_, _) => RejoinSelectedInstance());
         instMenu.Items.Add(new ToolStripSeparator());
         instMenu.Items.Add("Toggle borderless", null, (_, _) => ToggleBorderlessSelected());
-        instMenu.Items.Add("Toggle ghost (hide window)", null, (_, _) => ToggleGhostSelected());
-        instMenu.Items.Add("Quick zoom (compact corner)", null, (_, _) => ToggleCompactSelected());
+        instMenu.Items.Add("Toggle ghost / turn off screen (hide window)", null, (_, _) => ToggleGhostSelected());
+        instMenu.Items.Add("Turn off ALL screens", null, (_, _) => TurnOffAllScreens(true));
+        instMenu.Items.Add("Restore all screens", null, (_, _) => TurnOffAllScreens(false));
+        instMenu.Items.Add("Quick zoom (compact corner, F7)", null, (_, _) => ToggleCompactSelected());
+        instMenu.Items.Add("Turbo compact (320×180)", null, (_, _) => ToggleTurboSelected());
+        instMenu.Items.Add("Micro Stamp (240×150)", null, (_, _) => ToggleMicroStampSelected());
         instMenu.Items.Add("Move to next monitor", null, (_, _) => MoveToNextMonitorSelected());
         instMenu.Items.Add("Hide/show Windows taskbar", null, (_, _) => ToggleTaskbar());
         instMenu.Items.Add("Trim RAM", null, (_, _) => TrimSelected());
@@ -520,6 +527,14 @@ public sealed class MainForm : Form
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Show GLua Multi", null, (_, _) => RestoreFromTray());
+        menu.Items.Add("Turn off all screens", null, (_, _) => TurnOffAllScreens(true));
+        menu.Items.Add("Restore all screens", null, (_, _) => TurnOffAllScreens(false));
+        menu.Items.Add("Restore all window tweaks", null, (_, _) =>
+        {
+            WindowTools.RestoreAll();
+            SetStatus("Restored borderless styles, un-ghosted windows and the Windows taskbar.");
+        });
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Kill all instances", null, (_, _) => KillAllConfirmed());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => Close());
@@ -541,6 +556,7 @@ public sealed class MainForm : Form
         UnregisterHotkeys();
         if (!_settings.EnableHotkeys || !IsHandleCreated) return;
         _ = RegisterHotKey(Handle, HotkeyAutoTap, 0, 0x75) &
+            RegisterHotKey(Handle, HotkeyQuickZoom, 0, 0x76) &
             RegisterHotKey(Handle, HotkeyClone, 0, 0x77) &
             RegisterHotKey(Handle, HotkeyRecord, 0, 0x78) &
             RegisterHotKey(Handle, HotkeyPlay, 0, 0x79);
@@ -549,7 +565,7 @@ public sealed class MainForm : Form
     private void UnregisterHotkeys()
     {
         if (!IsHandleCreated) return;
-        for (int id = HotkeyAutoTap; id <= HotkeyPlay; id++)
+        foreach (var id in new[] { HotkeyAutoTap, HotkeyQuickZoom, HotkeyClone, HotkeyRecord, HotkeyPlay })
         {
             try { UnregisterHotKey(Handle, id); } catch { /* ignore */ }
         }
@@ -562,6 +578,7 @@ public sealed class MainForm : Form
             switch (m.WParam.ToInt32())
             {
                 case HotkeyAutoTap: ToggleAutoTap(); return;
+                case HotkeyQuickZoom: ToggleQuickZoomHotkey(); return;
                 case HotkeyClone: ToggleInputClone(); return;
                 case HotkeyRecord: ToggleRecording(); return;
                 case HotkeyPlay: PlayOrStopMacro(); return;
@@ -755,6 +772,7 @@ public sealed class MainForm : Form
         var lang = _settings.Language;
         Text = Localizer.T(lang, "app.title");
         _btnPlayHub.Text = Localizer.T(lang, "header.playhub");
+        _btnBoost.Text = "Boost ▾";
         _btnTools.Text = Localizer.T(lang, "header.tools");
         _btnSettings.Text = Localizer.T(lang, "header.settings");
         _btnTheme.Text = Theme.Mode == ThemeMode.Dark
@@ -883,10 +901,10 @@ public sealed class MainForm : Form
 
     // ------------------------------------------------------------------ settings
 
-    private void OpenSettings()
+    private void OpenSettings(int startTab = 0)
     {
         var previousFolder = _settings.ClientFolder;
-        using var dlg = new SettingsDialog(_settings, _client, _manager, _accounts);
+        using var dlg = new SettingsDialog(_settings, _client, _manager, _accounts, startTab);
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
         _settings.CopyFrom(dlg.Result);
@@ -898,6 +916,7 @@ public sealed class MainForm : Form
             _client = new ClientContext(_settings.ClientFolder);
             _manager.UpdateContext(_client, _settings);
         }
+        var tuning = _manager.ActiveCount > 0 ? _manager.ApplyPerformanceTuningToAll() : "";
 
         _chkAutoRejoin.Checked = _settings.AutoRejoin;
         _chkRename.Checked = _settings.RenameWindowTitles;
@@ -908,7 +927,73 @@ public sealed class MainForm : Form
 
         var msg = "Settings saved.";
         if (!string.IsNullOrEmpty(dlg.ApplyDetail)) msg += " Graphics: " + dlg.ApplyDetail.Replace('\n', ' ');
+        if (tuning.Length > 0) msg += " " + tuning;
         SetStatus(msg);
+    }
+
+    private void ShowBoostMenu()
+    {
+        var menu = new ContextMenuStrip();
+        var current = PerformanceProfiles.Normalize(_settings.PerformanceProfile);
+        foreach (var name in PerformanceProfiles.Names)
+        {
+            var chosen = name;
+            var item = new ToolStripMenuItem(name)
+            {
+                Checked = chosen.Equals(current, StringComparison.OrdinalIgnoreCase),
+            };
+            item.ToolTipText = PerformanceProfiles.Capabilities(chosen);
+            item.Click += (_, _) => ActivateBoostProfile(chosen);
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Retune running instances", null, (_, _) => SetStatus(_manager.ApplyPerformanceTuningToAll()));
+        menu.Items.Add("Turn off all screens", null, (_, _) => TurnOffAllScreens(true));
+        menu.Items.Add("Restore all screens", null, (_, _) => TurnOffAllScreens(false));
+        var deep = new ToolStripMenuItem("Deep RAM sweep (trim + kernel standby)");
+        deep.Click += (_, _) =>
+        {
+            var (trimmed, detail) = _manager.DeepRamSweep();
+            SetStatus($"Deep RAM sweep: {trimmed} trimmed. {detail}");
+        };
+        menu.Items.Add(deep);
+        var cache = new ToolStripMenuItem("Flush Roblox temp cache");
+        cache.Click += (_, _) =>
+        {
+            var (files, bytes) = MemoryTools.FlushRobloxCache(60);
+            SetStatus($"Flushed {files} stale Roblox cache file(s), {bytes / 1024.0:0.0} KB freed.");
+        };
+        menu.Items.Add(cache);
+        menu.Items.Add(new ToolStripSeparator());
+        var perf = new ToolStripMenuItem("Performance & OS settings…");
+        perf.Click += (_, _) => OpenSettings(6);
+        menu.Items.Add(perf);
+
+        menu.Show(_btnBoost, new Point(0, _btnBoost.Height));
+    }
+
+    private void ActivateBoostProfile(string name)
+    {
+        var (ok, detail) = _manager.ActivatePerformanceProfile(name);
+        Storage.SaveSettings(_settings);
+        SetStatus((ok ? "Boost profile active: " : "Boost profile applied with warnings: ") + detail);
+    }
+
+    private void TurnOffAllScreens(bool off)
+    {
+        int n = _manager.SetAllScreensOff(off);
+        if (n == 0) { SetStatus("No open Roblox windows."); return; }
+        SetStatus(off
+            ? $"Turned off {n} window(s) (hidden; restore from the Boost menu or Restore all screens)."
+            : $"Restored {n} window(s).");
+    }
+
+    private void ToggleQuickZoomHotkey()
+    {
+        var hwnd = FocusedRobloxHwnd();
+        if (hwnd == IntPtr.Zero) { SetStatus("Focus a Roblox window (or select an instance row) first, then press F7."); return; }
+        bool compact = WindowTools.ToggleCompact(hwnd, Screen.FromHandle(hwnd).WorkingArea);
+        SetStatus($"Quick zoom {(compact ? "ON (compact corner)" : "OFF")} (F7).");
     }
 
     // ------------------------------------------------------------------ onboarding / tools
@@ -960,6 +1045,8 @@ public sealed class MainForm : Form
         menu.Items.Add(langMenu);
 
         menu.Items.Add("Hide/show Windows taskbar", null, (_, _) => ToggleTaskbar());
+        menu.Items.Add("Turn off all screens", null, (_, _) => TurnOffAllScreens(true));
+        menu.Items.Add("Restore all screens", null, (_, _) => TurnOffAllScreens(false));
         menu.Items.Add("Restore all window tweaks", null, (_, _) =>
         {
             WindowTools.RestoreAll();
@@ -1966,7 +2053,7 @@ public sealed class MainForm : Form
         var hwnd = HwndForSlot(slot.Value);
         if (hwnd == IntPtr.Zero) { SetStatus("This instance has no window yet."); return; }
         bool ghost = WindowTools.SetGhost(hwnd, !WindowTools.IsGhosted(hwnd));
-        SetStatus($"Slot {slot}: window {(ghost ? "hidden (ghosted)" : "restored")}.");
+        SetStatus($"Slot {slot}: screen {(ghost ? "off (hidden)" : "restored")}.");
     }
 
     private void ToggleCompactSelected()
@@ -1977,6 +2064,26 @@ public sealed class MainForm : Form
         if (hwnd == IntPtr.Zero) { SetStatus("This instance has no window yet."); return; }
         bool compact = WindowTools.ToggleCompact(hwnd, Screen.FromHandle(hwnd).WorkingArea);
         SetStatus($"Slot {slot}: quick zoom {(compact ? "ON (compact corner)" : "OFF")}.");
+    }
+
+    private void ToggleTurboSelected()
+    {
+        var slot = SelectedSlot();
+        if (slot == null) { SetStatus("Select an instance row first."); return; }
+        var hwnd = HwndForSlot(slot.Value);
+        if (hwnd == IntPtr.Zero) { SetStatus("This instance has no window yet."); return; }
+        bool on = WindowTools.ToggleTurboCompact(hwnd, Screen.FromHandle(hwnd).WorkingArea);
+        SetStatus($"Slot {slot}: turbo compact {(on ? "ON (320×180)" : "OFF")}.");
+    }
+
+    private void ToggleMicroStampSelected()
+    {
+        var slot = SelectedSlot();
+        if (slot == null) { SetStatus("Select an instance row first."); return; }
+        var hwnd = HwndForSlot(slot.Value);
+        if (hwnd == IntPtr.Zero) { SetStatus("This instance has no window yet."); return; }
+        bool on = WindowTools.ToggleMicroStamp(hwnd, Screen.FromHandle(hwnd).WorkingArea);
+        SetStatus($"Slot {slot}: Micro Stamp {(on ? "ON (240×150)" : "OFF")}.");
     }
 
     private void MoveToNextMonitorSelected()

@@ -23,6 +23,12 @@ public static class WindowLayout
     public const int MinHeight = 320;
     public const int CompactWidth = 640;
     public const int CompactHeight = 360;
+    /// <summary>Micro Stamp: tiny 240x150 corner window (bypasses Roblox's minimum via SWP_NOSENDCHANGING).</summary>
+    public const int MicroWidth = 240;
+    public const int MicroHeight = 150;
+    /// <summary>Turbo compact: even smaller corner window for dense multi-instance monitoring.</summary>
+    public const int TurboWidth = 320;
+    public const int TurboHeight = 180;
 
     public static LayoutMode ParseMode(string? value) => value switch
     {

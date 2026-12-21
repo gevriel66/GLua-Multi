@@ -6,7 +6,45 @@ All notable changes to GLua Multi are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Performance profiles (Boost):** Default Visuals, Balanced 30 FPS, Silent Multi-Run,
+  Feather Texture and Zero-GPU Stealth. Each profile is a fixed bundle applied to explicit
+  settings, allowlisted graphics flags, `GlobalBasicSettings_13.xml` and Smooth Plastic state,
+  then retuned on running instances; no free-form flags or FPS unlockers.
+- **Graphics & GlobalBasicSettings:** lowered FPS cap menu (8 / 10 / 15 / 30 / 60 or off), game
+  quality level, audio/full mute and extra allowlisted Custom flags (skip texture mips, disable
+  post-processing, skip high-res mips, disable shadows, disable wind). `GlobalBasicSettings_13.xml`
+  is backed up once as `*.gluamulti.bak` and restored when overrides are turned off; failed
+  applies retry on the next launch/settings pass.
+- **Smooth Plastic:** reversible move of heavy `.png`/`.dds` textures from `content\textures`
+  and `PlatformContent\pc\textures` into `.gluamulti-smooth-plastic`, preserving `brdfLUT.dds`,
+  `wangIndex.dds` and `ui`, with a manifest and restore; partial/locked-file failures are reported
+  without discarding prior manifest entries.
+- **CPU & thermal control:** Job Object hard ceilings (Off / PerAccount / Total with per-instance
+  fallback), E-core pinning and background core pinning on hybrid CPUs, Thermal Guard and Cool
+  Mode (EcoQoS + Idle priority + CPU cap while hot, restored on cooldown or when disabled),
+  staggered wave launch and screen-off on launch.
+- **Memory & OS helpers:** periodic memory sweep, Memory Safety Brake (EcoQoS + VeryLow memory
+  priority under low RAM or process pressure, restored after pressure clears), memory priority
+  (Normal / Low / VeryLow), Deep RAM sweep, Roblox temp-cache flush, kernel standby sweep,
+  pagefile expand/restore with `pagefile_backup.json`, page-combining toggle, UAC-elevated helper
+  arguments restricted to known helpers, and persisted GPU preference (Auto / dGPU / iGPU).
+- **Hardware scan & window tools:** expanded scan with CPU/hybrid topology, GPU/VRAM (DXGI with
+  registry fallback), RAM, pagefile, disk free space, bottleneck and per-profile safe-slot
+  estimates; F7 Quick Zoom hotkey, Turbo compact (320×180), Micro Stamp (240×150), turn off /
+  restore all screens, and updated Guide & Safety and Performance / Graphics settings tabs.
+- **Tests:** CoreSmoke expanded from 63 to 78 checks covering migration v4, performance profiles,
+  FPS caps, allowlisted custom flags, CPU rate/topology helpers, memory pressure, pagefile
+  recommendations, hardware scan, GlobalBasicSettings apply/restore and Smooth Plastic
+  move/preserve/restore.
+
 ### Fixed
+- **Thermal/Cool Mode restore:** turning Thermal Guard / Cool Mode off now restores priorities,
+  EcoQoS and CPU caps even when instances were still marked cool; periodic priority reapply skips
+  cool-marked instances.
+- **Settings & file apply:** unknown `--*` command-line args again start the normal GUI (only known
+  elevated helper args are intercepted); failed GlobalBasicSettings applies are no longer cached
+  as applied so they retry later; GPU preference is applied when saving Settings.
 - **Window layout & Quick Zoom:** Roblox windows can now be resized below the normal 816×638
   minimum by using `SWP_NOSENDCHANGING`; layouts use a practical 480×320 minimum so 3×3 and
   2×2 grids fit on 1080p without windows being pushed off-screen. Quick zoom now uses a 640×360
@@ -16,6 +54,8 @@ All notable changes to GLua Multi are documented here. The format follows
   the Favorite places panel.
 
 ### Changed
+- **Settings schema v4:** adds the performance/OS fields with migration and normalization
+  (profile names, FPS caps, CPU limits, memory priority and GPU preference).
 - Repository housekeeping: added MIT `LICENSE`, `SECURITY.md`, GitHub issue forms, a build
   workflow, and moved development probe scripts to `tools\research\` with configurable client
   folder paths.

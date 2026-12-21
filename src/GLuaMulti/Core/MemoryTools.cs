@@ -3,24 +3,23 @@ using System.Runtime.InteropServices;
 
 namespace GLuaMulti.Core;
 
-public sealed record HardwareInfo(int Threads, int PhysicalRamMb, int PagefileTotalMb, int PagefileAvailMb,
-    double SystemDriveFreeGb, double SystemDriveTotalGb, int RecommendedSlots)
-{
-    public string Summary =>
-        $"CPU threads {Threads} · RAM {PhysicalRamMb / 1024.0:0.0} GB · " +
-        $"Pagefile {PagefileTotalMb / 1024.0:0.0} GB ({PagefileAvailMb / 1024.0:0.0} GB free) · " +
-        $"System drive {SystemDriveFreeGb:0.0}/{SystemDriveTotalGb:0.0} GB free · " +
-        $"suggested safe slots {RecommendedSlots}";
-}
+public sealed record MemorySnapshot(int TotalMb, int AvailableMb, int LoadPercent);
 
-/// <summary>Working-set trimming, EcoQoS, log cleanup and a hardware capacity scan.</summary>
+/// <summary>Working-set trimming, EcoQoS, memory priority, standby purge, cache flush and log cleanup.</summary>
 public static class MemoryTools
 {
     private const uint PROCESS_SET_QUOTA = 0x0100;
     private const uint PROCESS_QUERY_INFORMATION = 0x0400;
     private const uint PROCESS_SET_INFORMATION = 0x0200;
     private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    private const int ProcessMemoryPriority = 0;
     private const int ProcessPowerThrottling = 4;
+    private const int SystemMemoryListInformation = 80;
+    private const int MemoryEmptyWorkingSets = 2;
+    private const int MemoryPurgeStandbyList = 4;
+    private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
+    private const uint TOKEN_QUERY = 0x0008;
+    private const uint SE_PRIVILEGE_ENABLED = 0x00000002;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct PROCESS_POWER_THROTTLING_STATE
@@ -44,6 +43,21 @@ public static class MemoryTools
         public ulong ullAvailExtendedVirtual;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LUID
+    {
+        public uint LowPart;
+        public int HighPart;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TOKEN_PRIVILEGES
+    {
+        public uint PrivilegeCount;
+        public LUID Luid;
+        public uint Attributes;
+    }
+
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
 
@@ -60,10 +74,30 @@ public static class MemoryTools
     private static extern bool SetProcessInformation(IntPtr hProcess, int infoClass,
         ref PROCESS_POWER_THROTTLING_STATE info, int size);
 
+    [DllImport("kernel32.dll", EntryPoint = "SetProcessInformation", SetLastError = true)]
+    private static extern bool SetProcessInformationPriority(IntPtr hProcess, int infoClass,
+        ref uint info, int size);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX status);
 
-    /// <summary>Asks Windows to trim the process working set (best effort; returns bytes saved estimate not guaranteed).</summary>
+    [DllImport("ntdll.dll")]
+    private static extern int NtSetSystemInformation(int systemInformationClass, ref int systemInformation, int length);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool LookupPrivilegeValueW(string? systemName, string name, out LUID luid);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll, ref TOKEN_PRIVILEGES newState,
+        int bufferLength, IntPtr previousState, IntPtr returnLength);
+
+    /// <summary>Asks Windows to trim the process working set (best effort; composition can re-fault pages).</summary>
     public static bool TrimWorkingSet(int pid)
     {
         if (pid <= 0) return false;
@@ -82,7 +116,7 @@ public static class MemoryTools
     }
 
     /// <summary>Enables Windows EcoQoS (execution speed throttling) on a process; older Windows versions may reject it.</summary>
-    public static bool ApplyEcoQoS(int pid)
+    public static bool ApplyEcoQoS(int pid, bool enabled = true)
     {
         if (pid <= 0) return false;
         var h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
@@ -93,7 +127,7 @@ public static class MemoryTools
             {
                 Version = 1,
                 ControlMask = 0x1, // PROCESS_POWER_THROTTLING_EXECUTION_SPEED
-                StateMask = 0x1,
+                StateMask = enabled ? 0x1u : 0x0u,
             };
             return SetProcessInformation(h, ProcessPowerThrottling, ref state, Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>());
         }
@@ -101,6 +135,125 @@ public static class MemoryTools
         {
             CloseHandle(h);
         }
+    }
+
+    /// <summary>Clears EcoQoS execution-speed throttling while leaving other throttling policies alone.</summary>
+    public static bool ClearEcoQoS(int pid) => ApplyEcoQoS(pid, enabled: false);
+
+    /// <summary>Sets Windows memory priority (Normal / Low / VeryLow; default Medium).</summary>
+    public static bool SetMemoryPriority(int pid, string? priority)
+    {
+        if (pid <= 0) return false;
+        uint level = (priority ?? "").Trim().ToLowerInvariant() switch
+        {
+            "verylow" or "very low" or "minimal" => 1, // MEMORY_PRIORITY_VERY_LOW
+            "low" => 2,                                 // MEMORY_PRIORITY_LOW
+            "belownormal" => 4,
+            _ => 5,                                     // MEMORY_PRIORITY_NORMAL
+        };
+        var h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return false;
+        try
+        {
+            return SetProcessInformationPriority(h, ProcessMemoryPriority, ref level, sizeof(uint));
+        }
+        finally
+        {
+            CloseHandle(h);
+        }
+    }
+
+    public static MemorySnapshot GetSnapshot()
+    {
+        var ms = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
+        GlobalMemoryStatusEx(ref ms);
+        return new MemorySnapshot(
+            (int)(ms.ullTotalPhys / (1024 * 1024)),
+            (int)(ms.ullAvailPhys / (1024 * 1024)),
+            (int)ms.dwMemoryLoad);
+    }
+
+    /// <summary>Checks the Memory Safety Brake threshold (pure helper for tests/UI).</summary>
+    public static bool IsMemoryPressure(int availableMb, int freeThresholdMb) =>
+        availableMb < Math.Max(64, freeThresholdMb);
+
+    /// <summary>Purges the Windows standby/modified page list. Requires administrator (SeProfileSingleProcessPrivilege).</summary>
+    public static (bool Ok, string Detail) PurgeStandbyList(bool alsoEmptyWorkingSets = false)
+    {
+        try
+        {
+            EnablePrivilege("SeProfileSingleProcessPrivilege");
+            EnablePrivilege("SeIncreaseQuotaPrivilege");
+            if (alsoEmptyWorkingSets)
+            {
+                int empty = MemoryEmptyWorkingSets;
+                int rc1 = NtSetSystemInformation(SystemMemoryListInformation, ref empty, sizeof(int));
+                if (rc1 != 0) return (false, $"Kernel working-set sweep failed (NTSTATUS 0x{unchecked((uint)rc1):X8}). Run as administrator.");
+            }
+            int purge = MemoryPurgeStandbyList;
+            int rc = NtSetSystemInformation(SystemMemoryListInformation, ref purge, sizeof(int));
+            if (rc == 0)
+                return (true, alsoEmptyWorkingSets
+                    ? "Kernel standby + working-set sweep succeeded."
+                    : "Kernel standby RAM sweep succeeded (standby & modified lists purged).");
+            return (false, $"Kernel standby sweep failed (NTSTATUS 0x{unchecked((uint)rc):X8}). Run as administrator.");
+        }
+        catch (Exception ex)
+        {
+            return (false, "Kernel standby sweep unavailable: " + ex.Message);
+        }
+    }
+
+    private static void EnablePrivilege(string name)
+    {
+        try
+        {
+            if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out var token)) return;
+            try
+            {
+                if (!LookupPrivilegeValueW(null, name, out var luid)) return;
+                var tp = new TOKEN_PRIVILEGES { PrivilegeCount = 1, Luid = luid, Attributes = SE_PRIVILEGE_ENABLED };
+                AdjustTokenPrivileges(token, false, ref tp, Marshal.SizeOf<TOKEN_PRIVILEGES>(), IntPtr.Zero, IntPtr.Zero);
+            }
+            finally { CloseHandle(token); }
+        }
+        catch { /* best effort */ }
+    }
+
+    /// <summary>Deletes stale files from Roblox's temp cache folders (skips locked/recent files).</summary>
+    public static (int Files, long Bytes) FlushRobloxCache(int olderThanMinutes = 60)
+    {
+        int files = 0;
+        long bytes = 0;
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var roots = new[]
+        {
+            Path.Combine(local, "Temp", "Roblox", "cache"),
+            Path.Combine(local, "Roblox", "tmp"),
+        };
+        var cutoff = DateTime.UtcNow.AddMinutes(-Math.Max(1, olderThanMinutes));
+        foreach (var root in roots)
+        {
+            if (!Directory.Exists(root)) continue;
+            try
+            {
+                foreach (var f in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        var fi = new FileInfo(f);
+                        if (fi.LastWriteTimeUtc >= cutoff) continue;
+                        long len = fi.Length;
+                        fi.Delete();
+                        files++;
+                        bytes += len;
+                    }
+                    catch { /* locked by Roblox -> skip */ }
+                }
+            }
+            catch { /* best effort */ }
+        }
+        return (files, bytes);
     }
 
     /// <summary>Deletes Roblox player logs older than the given age. Safe: only files inside the logs folder.</summary>
@@ -131,38 +284,7 @@ public static class MemoryTools
         return (files, bytes);
     }
 
-    public static HardwareInfo Scan()
-    {
-        int threads = Math.Max(1, Environment.ProcessorCount);
-        var ms = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf<MEMORYSTATUSEX>() };
-        GlobalMemoryStatusEx(ref ms);
-
-        int ramMb = (int)(ms.ullTotalPhys / (1024 * 1024));
-        int pageTotalMb = (int)(ms.ullTotalPageFile / (1024 * 1024));
-        int pageAvailMb = (int)(ms.ullAvailPageFile / (1024 * 1024));
-
-        double freeGb = 0, totalGb = 0;
-        try
-        {
-            var root = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
-            var drive = new DriveInfo(root);
-            if (drive.IsReady)
-            {
-                freeGb = drive.AvailableFreeSpace / (1024.0 * 1024 * 1024);
-                totalGb = drive.TotalSize / (1024.0 * 1024 * 1024);
-            }
-        }
-        catch { /* ignore */ }
-
-        // Conservative estimate: ~1.2 GB RAM per Roblox session + one logical thread per two sessions,
-        // and keep at least 2 GB RAM free for Windows.
-        int byRam = Math.Max(0, (ramMb - 2048) / 1200);
-        int byThreads = Math.Max(1, threads / 2);
-        int byDisk = (int)Math.Max(0, Math.Floor(freeGb / 1.5));
-        int recommended = Math.Clamp(Math.Min(byRam, Math.Min(byThreads, Math.Max(1, byDisk))), 1, 32);
-
-        return new HardwareInfo(threads, ramMb, pageTotalMb, pageAvailMb, freeGb, totalGb, recommended);
-    }
+    public static HardwareInfo Scan() => HardwareScan.Collect();
 
     public static long WorkingSetMb(int pid)
     {

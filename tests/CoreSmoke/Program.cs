@@ -142,6 +142,132 @@ Check(old3.SettingsVersion == AppInfo.SettingsVersion && old3.Language == "en" &
       old3.RejoinCooldownSeconds == 1 && old3.FreezeThresholdChecks == 2 &&
       old3.AutoTrimIntervalSeconds == 15 && old3.AntiAfkAction == "Space",
     "migration v3 normalizes Play Hub / guard / automation fields");
+var old4 = new AppSettings
+{
+    SettingsVersion = 3, PerformanceProfile = "silent multi-run", CpuLimitMode = "weird",
+    MemoryPriority = "Extreme", GpuPreference = "dGPU", FpsCap = 999, GlobalQualityLevel = 99,
+    CpuLimitPercent = 0, ThermalCpuThresholdPercent = 0, ThermalTempThresholdC = 0,
+    MemorySweepIntervalSeconds = 1, MemoryBrakeFreeMb = 1, MemoryBrakeProcessMb = 1, StaggerDelayMs = -5,
+};
+SettingsMigration.Migrate(old4);
+Check(old4.SettingsVersion == AppInfo.SettingsVersion &&
+      old4.PerformanceProfile == PerformanceProfiles.SilentMultiRun &&
+      old4.CpuLimitMode == "Off" && old4.MemoryPriority == "Normal" && old4.GpuPreference == "HighPerformance" &&
+      old4.FpsCap == 0 && old4.GlobalQualityLevel == 10 && old4.CpuLimitPercent == 1 &&
+      old4.ThermalCpuThresholdPercent == 10 && old4.ThermalTempThresholdC == 30 &&
+      old4.MemorySweepIntervalSeconds == 5 && old4.MemoryBrakeFreeMb == 128 &&
+      old4.MemoryBrakeProcessMb == 256 && old4.StaggerDelayMs == 0,
+    "migration v4 normalizes performance / profile / GPU fields");
+
+Console.WriteLine("== 1c2b. unit: performance profiles, CPU/memory helpers ==");
+var zgs = PerformanceProfiles.Get(PerformanceProfiles.ZeroGpuStealth);
+Check(PerformanceProfiles.Normalize("zero-gpu stealth") == PerformanceProfiles.ZeroGpuStealth &&
+      PerformanceProfiles.Names.Length == 5,
+    "5 performance profiles resolve case-insensitively");
+Check(zgs.FpsCap == 8 && zgs.CpuLimitMode == "PerAccount" && zgs.CpuLimitPercent == 35 &&
+      zgs.FullMute && zgs.AudioMute && zgs.SmoothPlastic && zgs.ECorePin && zgs.ThermalGuardEnabled &&
+      zgs.CoolModeEnabled && zgs.ScreenOffOnLaunch && zgs.MemorySweepEnabled &&
+      zgs.MemorySweepIntervalSeconds == 15 && zgs.MemorySafetyBrakeEnabled && zgs.StaggeredLaunchEnabled,
+    "Zero-GPU Stealth profile fields match the documented bundle");
+var profileSettings = new AppSettings();
+PerformanceProfiles.ApplyToSettings(profileSettings, PerformanceProfiles.FeatherTexture);
+Check(profileSettings.GraphicsPreset == GraphicsPreset.Custom && profileSettings.FpsCap == 30 &&
+      profileSettings.CustomSkipMips && profileSettings.CustomDisablePostFx &&
+      profileSettings.CustomSkipHighResMips && profileSettings.CustomDisableShadows &&
+      profileSettings.CustomDisableWind && profileSettings.SmoothPlastic &&
+      profileSettings.CpuLimitMode == "PerAccount" && profileSettings.ECorePin,
+    "ApplyToSettings writes every profile field explicitly");
+Check(GraphicsPreset.NormalizeFpsCap(120) == 0 && GraphicsPreset.NormalizeFpsCap(30) == 30 &&
+      GraphicsPreset.NormalizeFpsCap(-1) == 0,
+    "FPS cap accepts lowered allowlisted caps only (no unlockers)");
+var flagSettings = new AppSettings
+{
+    GraphicsPreset = GraphicsPreset.Custom, FpsCap = 30, CustomRenderQuality = 1,
+    CustomTextureLowest = true, CustomDisableMsaa = true, CustomDisableGrass = true,
+    CustomPauseVoxelizer = true, CustomGraySky = true, CustomReduceCsgDetail = true,
+    CustomSkipMips = true, CustomDisablePostFx = true, CustomSkipHighResMips = true,
+    CustomDisableShadows = true, CustomDisableWind = true,
+};
+var customFlags = GraphicsPreset.BuildFlags(flagSettings);
+Check(customFlags.TryGetValue("DFIntTaskSchedulerTargetFps", out var fpsFlag) && fpsFlag.ToString() == "30" &&
+      customFlags.ContainsKey("DFIntTextureQualityOverride") && customFlags.ContainsKey("FFlagDebugSkyGray") &&
+      customFlags.ContainsKey("DFFlagDebugPauseVoxelizer") && customFlags.ContainsKey("FIntDebugTextureManagerSkipMips") &&
+      customFlags.ContainsKey("FFlagDisablePostFx") &&
+      customFlags.ContainsKey("DFFlagSkipHighResolutiontextureMipsOnLowMemoryDevices2") &&
+      customFlags.ContainsKey("FIntRenderShadowIntensity") && customFlags.ContainsKey("FFlagGlobalWindRendering"),
+    "Custom flags + lowered FPS cap include only documented allowlisted keys");
+Check(CpuTools.JobRateUnits(35) == 3500 && CpuTools.JobRateUnits(0) == 100 &&
+      CpuTools.JobRateUnits(250) == 10000,
+    "Job Object CPU rate units clamp to 1..100%");
+var topo = CpuTools.DetectTopology();
+Check(topo.LogicalProcessors >= 1 && topo.PhysicalCores >= 1 && topo.AllMask != 0 &&
+      (topo.IsHybrid ? topo.EfficiencyMask != 0 && topo.PerformanceMask != 0 : topo.EfficiencyCores == 0),
+    "CPU topology detection returns a consistent logical/physical/P-E layout");
+Check(MemoryTools.IsMemoryPressure(500, 800) && !MemoryTools.IsMemoryPressure(1200, 800),
+    "memory safety brake pressure threshold helper");
+Check(PagefileTools.RecommendSizes(16384) == (8192, 24576) &&
+      PagefileTools.RecommendSizes(1024) == (4096, 8192) &&
+      PagefileTools.RecommendSizes(131072) == (32768, 65536),
+    "pagefile recommendation clamps initial/max size to 4..64 GB");
+var hwInfo = HardwareScan.Collect();
+Check(hwInfo.Threads >= 1 && hwInfo.PhysicalRamMb > 0 && hwInfo.ProfileCapacity != null &&
+      hwInfo.ProfileCapacity.Count == 5 && hwInfo.Summary.Contains("Bottleneck"),
+    "hardware scan collects CPU/RAM/GPU details and 5 profile capacities");
+
+Console.WriteLine("== 1c2c. unit: GlobalBasicSettings + Smooth Plastic (temp dirs) ==");
+var tempLocal = Path.Combine(Path.GetTempPath(), "glua-global-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(Path.Combine(tempLocal, "Roblox"));
+var sampleXml =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<roblox>\r\n\t<Properties>\r\n" +
+    "\t\t<int name=\"FramerateCap\">-1</int>\r\n\t\t<int name=\"GraphicsQualityLevel\">3</int>\r\n" +
+    "\t\t<float name=\"MasterVolume\">0.5</float>\r\n\t\t<float name=\"MasterVolumeStudio\">1</float>\r\n" +
+    "\t</Properties>\r\n</roblox>\r\n";
+var globalPath = RobloxGlobalSettings.ResolvePath(tempLocal);
+File.WriteAllText(globalPath, sampleXml);
+var globalSettings = new AppSettings { FpsCap = 15, GlobalQualityLevel = 2, AudioMute = true, FullMute = false };
+var (g1Ok, g1Detail) = RobloxGlobalSettings.Apply(globalSettings, tempLocal);
+var changedXml = File.ReadAllText(globalPath);
+Check(g1Ok && changedXml.Contains("<int name=\"FramerateCap\">15</int>") &&
+      changedXml.Contains("<int name=\"GraphicsQualityLevel\">2</int>") &&
+      changedXml.Contains("<float name=\"MasterVolume\">0</float>") &&
+      changedXml.Contains("<float name=\"MasterVolumeStudio\">1</float>") &&
+      File.Exists(globalPath + RobloxGlobalSettings.BackupSuffix) &&
+      RobloxGlobalSettings.HasActiveOverrides(globalSettings),
+    "GlobalBasicSettings writes FPS cap / quality / mute with backup: " + g1Detail);
+var (g2Ok, _) = RobloxGlobalSettings.Apply(new AppSettings(), tempLocal);
+Check(g2Ok && File.ReadAllText(globalPath) == sampleXml &&
+      !File.Exists(globalPath + RobloxGlobalSettings.BackupSuffix),
+    "GlobalBasicSettings restores the original file when all overrides are off");
+try { Directory.Delete(tempLocal, recursive: true); } catch { /* ignore */ }
+
+var fakeClient = Path.Combine(Path.GetTempPath(), "glua-smooth-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(Path.Combine(fakeClient, @"content\textures\ui"));
+Directory.CreateDirectory(Path.Combine(fakeClient, @"PlatformContent\pc\textures\sky"));
+Directory.CreateDirectory(Path.Combine(fakeClient, @"PlatformContent\pc\textures\water"));
+File.WriteAllText(Path.Combine(fakeClient, @"content\textures\heavy.png"), "png");
+File.WriteAllText(Path.Combine(fakeClient, @"content\textures\heavy.dds"), "dds");
+File.WriteAllText(Path.Combine(fakeClient, @"content\textures\brdfLUT.dds"), "keep");
+File.WriteAllText(Path.Combine(fakeClient, @"content\textures\wangIndex.dds"), "keep");
+File.WriteAllText(Path.Combine(fakeClient, @"content\textures\ui\button.png"), "keep");
+File.WriteAllText(Path.Combine(fakeClient, @"PlatformContent\pc\textures\sky\sky.dds"), "dds");
+File.WriteAllText(Path.Combine(fakeClient, @"PlatformContent\pc\textures\water\water.tex"), "keep");
+int candidates = SmoothPlasticMode.CountCandidates(fakeClient);
+var (spOnOk, spOnDetail) = SmoothPlasticMode.Apply(fakeClient, true);
+Check(candidates == 3 && spOnOk && SmoothPlasticMode.IsApplied(fakeClient) &&
+      !File.Exists(Path.Combine(fakeClient, @"content\textures\heavy.png")) &&
+      !File.Exists(Path.Combine(fakeClient, @"content\textures\heavy.dds")) &&
+      !File.Exists(Path.Combine(fakeClient, @"PlatformContent\pc\textures\sky\sky.dds")) &&
+      File.Exists(Path.Combine(fakeClient, @"content\textures\brdfLUT.dds")) &&
+      File.Exists(Path.Combine(fakeClient, @"content\textures\wangIndex.dds")) &&
+      File.Exists(Path.Combine(fakeClient, @"content\textures\ui\button.png")),
+    "Smooth Plastic moves heavy textures and preserves brdfLUT/wangIndex/ui/tex: " + spOnDetail);
+var (spOffOk, _) = SmoothPlasticMode.Apply(fakeClient, false);
+Check(spOffOk && !SmoothPlasticMode.IsApplied(fakeClient) &&
+      File.Exists(Path.Combine(fakeClient, @"content\textures\heavy.png")) &&
+      File.Exists(Path.Combine(fakeClient, @"content\textures\heavy.dds")) &&
+      File.Exists(Path.Combine(fakeClient, @"PlatformContent\pc\textures\sky\sky.dds")),
+    "Smooth Plastic restores every backed-up texture and removes its backup folder");
+try { Directory.Delete(fakeClient, recursive: true); } catch { /* ignore */ }
 
 Console.WriteLine("== 1c3. unit: play hub planner + error catalog ==");
 var urlParsed = LaunchPlanner.ParseTargetInput("https://www.roblox.com/games/920587237/My-Game?jobId=abc-123");

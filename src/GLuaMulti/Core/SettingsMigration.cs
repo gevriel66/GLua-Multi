@@ -22,6 +22,26 @@ public static class SettingsMigration
             changed = true;
         }
 
+        changed |= ApplyCanonical(s.PerformanceProfile, PerformanceProfiles.Names, PerformanceProfiles.DefaultVisuals, v => s.PerformanceProfile = v);
+        changed |= ApplyCanonical(s.CpuLimitMode, new[] { "Off", "PerAccount", "Total" }, "Off", v => s.CpuLimitMode = v);
+        changed |= ApplyCanonical(s.MemoryPriority, new[] { "Normal", "Low", "VeryLow" }, "Normal", v => s.MemoryPriority = v);
+        var normGpu = OsTweaks.NormalizeGpuPreference(s.GpuPreference);
+        if (!string.Equals(normGpu, s.GpuPreference, StringComparison.Ordinal))
+        {
+            s.GpuPreference = normGpu;
+            changed = true;
+        }
+        int normFps = GraphicsPreset.NormalizeFpsCap(s.FpsCap);
+        if (normFps != s.FpsCap) { s.FpsCap = normFps; changed = true; }
+        if (s.GlobalQualityLevel is < 0 or > 10) { s.GlobalQualityLevel = Math.Clamp(s.GlobalQualityLevel, 0, 10); changed = true; }
+        s.CpuLimitPercent = Clamp(s.CpuLimitPercent, 1, 100, ref changed);
+        s.ThermalCpuThresholdPercent = Clamp(s.ThermalCpuThresholdPercent, 10, 100, ref changed);
+        s.ThermalTempThresholdC = Clamp(s.ThermalTempThresholdC, 30, 110, ref changed);
+        s.MemorySweepIntervalSeconds = Clamp(s.MemorySweepIntervalSeconds, 5, 3600, ref changed);
+        s.MemoryBrakeFreeMb = Clamp(s.MemoryBrakeFreeMb, 128, 65536, ref changed);
+        s.MemoryBrakeProcessMb = Clamp(s.MemoryBrakeProcessMb, 256, 65536, ref changed);
+        s.StaggerDelayMs = Clamp(s.StaggerDelayMs, 0, 60000, ref changed);
+
         changed |= ApplyCanonical(s.Theme, Themes, "Dark", v => s.Theme = v);
         changed |= ApplyCanonical(s.LayoutMode, LayoutModes, "Auto", v => s.LayoutMode = v);
         changed |= ApplyCanonical(s.GraphicsPreset, GraphicsPreset.Presets, GraphicsPreset.Default, v => s.GraphicsPreset = v);

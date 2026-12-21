@@ -139,8 +139,10 @@ public sealed class MultiViewForm : Form
         menu.Items.Add("Focus", null, (_, _) => FocusSlot(inst.Slot));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Toggle borderless", null, (_, _) => BorderlessSlot(inst.Slot));
-        menu.Items.Add("Toggle ghost (hide)", null, (_, _) => GhostSlot(inst.Slot));
-        menu.Items.Add("Quick zoom", null, (_, _) => CompactSlot(inst.Slot));
+        menu.Items.Add("Toggle ghost / turn off screen", null, (_, _) => GhostSlot(inst.Slot));
+        menu.Items.Add("Quick zoom (640×360)", null, (_, _) => CompactSlot(inst.Slot));
+        menu.Items.Add("Turbo compact (320×180)", null, (_, _) => TurboSlot(inst.Slot));
+        menu.Items.Add("Micro Stamp (240×150)", null, (_, _) => MicroSlot(inst.Slot));
         menu.Items.Add("Trim RAM", null, (_, _) => TrimSlot(inst.Slot));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Kill", null, (_, _) => _manager.Kill(inst.Slot));
@@ -241,6 +243,18 @@ public sealed class MultiViewForm : Form
     {
         var h = HwndFor(slot);
         if (h != IntPtr.Zero) WindowTools.ToggleCompact(h, Screen.FromHandle(h).WorkingArea);
+    }
+
+    private void TurboSlot(int slot)
+    {
+        var h = HwndFor(slot);
+        if (h != IntPtr.Zero) WindowTools.ToggleTurboCompact(h, Screen.FromHandle(h).WorkingArea);
+    }
+
+    private void MicroSlot(int slot)
+    {
+        var h = HwndFor(slot);
+        if (h != IntPtr.Zero) WindowTools.ToggleMicroStamp(h, Screen.FromHandle(h).WorkingArea);
     }
 
     private void TrimSlot(int slot) => _manager.TrimSlot(slot);
