@@ -29,8 +29,8 @@ public sealed class PlayHubDialog : Form
     private readonly ListBox _lstFavorites = new();
     private readonly CheckedListBox _clAccounts = new() { CheckOnClick = true };
     private readonly ComboBox _cmbSquad = new();
-    private readonly Label _lblSelected = new() { Tag = Roles.Muted };
-    private readonly Label _lblInfo = new() { Tag = Roles.Muted };
+    private readonly WrapLabel _lblSelected = new() { Tag = Roles.Muted };
+    private readonly WrapLabel _lblInfo = new() { Tag = Roles.Muted };
     private readonly NumericUpDown _numWave = new();
     private readonly NumericUpDown _numDelay = new();
 
@@ -50,7 +50,7 @@ public sealed class PlayHubDialog : Form
     public List<FavoritePlace> Favorites => _favorites;
     public string ResolvedInfo => _resolvedPlaceId > 0
         ? $"{(_resolvedName.Length > 0 ? _resolvedName : "Place " + _resolvedPlaceId)}" +
-          (_resolvedCreator.Length > 0 ? $" — by {_resolvedCreator}" : "") + $" (place {_resolvedPlaceId})"
+          (_resolvedCreator.Length > 0 ? $" - by {_resolvedCreator}" : "") + $" (place {_resolvedPlaceId})"
         : "";
 
     public PlayHubDialog(IReadOnlyList<Account> accounts, IReadOnlyList<FavoritePlace> favorites,
@@ -61,19 +61,16 @@ public sealed class PlayHubDialog : Form
         _favorites = favorites.Select(f => new FavoritePlace { PlaceId = f.PlaceId, Name = f.Name, Creator = f.Creator }).ToList();
 
         Text = "Play Hub";
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
         Branding.Apply(this);
-        ClientSize = new Size(920, 700);
-        Font = new Font("Segoe UI", 9.5f);
+        ClientSize = new Size(980, 780);
+        MinimumSize = new Size(840, 620);
         ShowInTaskbar = false;
 
-        var lblMode = new Label { Text = "Join mode", Location = new Point(16, 16), AutoSize = true };
-        _cmbMode.Location = new Point(110, 12);
-        _cmbMode.Width = 380;
-        _cmbMode.DropDownStyle = ComboBoxStyle.DropDownList;
+        Ui.ConfigureInput(_cmbMode);
         _cmbMode.Items.AddRange(new object[]
         {
             "Place / URL / share link (auto)",
@@ -84,61 +81,79 @@ public sealed class PlayHubDialog : Form
         _cmbMode.SelectedIndex = 0;
         _cmbMode.SelectedIndexChanged += (_, _) => UpdateModeFields();
 
-        var lblTarget = new Label
-        {
-            Text = "Target — place ID, roblox.com/games/... URL, share link, or one private server link per line",
-            Location = new Point(16, 46),
-            AutoSize = false,
-            Size = new Size(494, 36),
-        };
-        _txtTarget.Location = new Point(16, 86);
-        _txtTarget.Size = new Size(440, 92);
+        Ui.ConfigureInput(_txtTarget, multiline: true, minHeight: 96);
         _txtTarget.PlaceholderText = "920587237, https://www.roblox.com/games/920587237/... or one share link per line";
 
-        var btnResolve = new Button { Text = "Resolve info", Location = new Point(16, 184), Size = new Size(110, 30) };
-        btnResolve.Click += async (_, _) => await ResolveInfoAsync();
-        _lblInfo.Location = new Point(136, 186);
-        _lblInfo.Size = new Size(360, 42);
-
-        var lblJob = new Label { Text = "Job ID", Location = new Point(16, 238), AutoSize = true };
-        _txtJobId.Location = new Point(110, 234);
-        _txtJobId.Width = 180;
+        Ui.ConfigureInput(_txtJobId);
         _txtJobId.PlaceholderText = "Job ID or placeId|jobId";
-        var lblFriend = new Label { Text = "Friend user ID", Location = new Point(305, 238), AutoSize = true };
-        _txtFriend.Location = new Point(405, 234);
-        _txtFriend.Width = 105;
+        Ui.ConfigureInput(_txtFriend);
+        _txtFriend.PlaceholderText = "Numeric user ID";
 
-        var lblSplit = new Label { Text = "Split mode", Location = new Point(16, 276), AutoSize = true };
-        _cmbSplit.Location = new Point(110, 272);
-        _cmbSplit.Width = 180;
-        _cmbSplit.DropDownStyle = ComboBoxStyle.DropDownList;
+        Ui.ConfigureInput(_cmbSplit);
         _cmbSplit.Items.AddRange(LaunchPlanner.SplitModes.Cast<object>().ToArray());
         _cmbSplit.SelectedItem = LaunchPlanner.SplitBalanced;
-        var lblMax = new Label { Text = "Max per server", Location = new Point(330, 276), AutoSize = true };
-        _numMaxPerServer.Location = new Point(440, 272);
-        _numMaxPerServer.Width = 64;
+
+        Ui.ConfigureInput(_numMaxPerServer);
         _numMaxPerServer.Minimum = 1;
         _numMaxPerServer.Maximum = 100;
         _numMaxPerServer.Value = Math.Clamp(settings.MaxSlots, 1, 100);
 
-        var grpFav = new GroupBox
-        {
-            Text = "Favorite places",
-            Location = new Point(530, 12),
-            Size = new Size(374, 300),
-        };
-        _lstFavorites.Location = new Point(12, 26);
-        _lstFavorites.Size = new Size(350, 184);
-        var btnUseFav = new Button { Text = "Use selected", Location = new Point(12, 220), Size = new Size(112, 28) };
-        var btnRemoveFav = new Button { Text = "Remove", Location = new Point(132, 220), Size = new Size(92, 28) };
-        var btnAddFav = new Button { Text = "Add current", Location = new Point(232, 220), Size = new Size(130, 28) };
-        var favNote = new Label
-        {
-            Text = "Use selected fills the place ID. Add current resolves and saves name/creator.",
-            Location = new Point(12, 254),
-            Size = new Size(350, 40),
-            Tag = Roles.Muted,
-        };
+        Ui.ConfigureInput(_numWave);
+        _numWave.Minimum = 1;
+        _numWave.Maximum = 50;
+        _numWave.Value = Math.Clamp(settings.WaveSize, 1, 50);
+
+        Ui.ConfigureInput(_numDelay);
+        _numDelay.Minimum = 0;
+        _numDelay.Maximum = 120;
+        _numDelay.Value = Math.Clamp(settings.WaveDelaySeconds, 0, 120);
+
+        _lstFavorites.IntegralHeight = false;
+        _lstFavorites.Font = Theme.UI(9f);
+        _clAccounts.IntegralHeight = false;
+        _clAccounts.Font = Theme.UI(9f);
+        _lblInfo.Text = "";
+
+        var stack = Ui.Stack(14);
+
+        // target card
+        var targetCard = Ui.Card(10);
+        targetCard.Dock = DockStyle.None;
+        targetCard.Margin = Padding.Empty;
+
+        targetCard.Content.Controls.Add(Ui.Field("Join mode", _cmbMode));
+
+        var targetCol = Ui.Stack(4);
+        targetCol.Controls.Add(Ui.Help("Target - place ID, roblox.com/games/... URL, share link, or one private server link per line"));
+        targetCol.Controls.Add(new FixedHost(_txtTarget, 98));
+        targetCard.Content.Controls.Add(targetCol);
+
+        var btnResolve = Ui.Button("Resolve info", height: 30);
+        btnResolve.Click += async (_, _) => await ResolveInfoAsync();
+        var infoRow = Ui.Row(10);
+        infoRow.AddAuto(btnResolve);
+        infoRow.Add(_lblInfo, 1f);
+        targetCard.Content.Controls.Add(infoRow);
+
+        var rowTargets = Ui.Row(12);
+        rowTargets.Add(Ui.Field("Job ID", _txtJobId), 1f);
+        rowTargets.Add(Ui.Field("Friend user ID", _txtFriend), 1f);
+        targetCard.Content.Controls.Add(rowTargets);
+
+        var rowSplit = Ui.Row(12);
+        rowSplit.Add(Ui.Field("Split mode", _cmbSplit), 1f);
+        rowSplit.Add(Ui.Field("Max per server", _numMaxPerServer), 1f);
+        targetCard.Content.Controls.Add(rowSplit);
+
+        // favorites card
+        var favCard = Ui.Card(10);
+        favCard.Dock = DockStyle.None;
+        favCard.Margin = Padding.Empty;
+        favCard.Content.Controls.Add(Ui.Heading("Favorite places"));
+        favCard.Content.Controls.Add(new FixedHost(_lstFavorites, 196));
+        var btnUseFav = Ui.Button("Use selected", height: 28);
+        var btnRemoveFav = Ui.Button("Remove", danger: true, height: 28);
+        var btnAddFav = Ui.Button("Add current", height: 28);
         btnUseFav.Click += (_, _) =>
         {
             var idx = _lstFavorites.SelectedIndex;
@@ -163,39 +178,28 @@ public sealed class PlayHubDialog : Form
             if (_resolvedPlaceId <= 0) return;
             AddFavorite(_resolvedPlaceId);
         };
-        grpFav.Controls.AddRange(new Control[]
-        {
-            _lstFavorites, btnUseFav, btnRemoveFav, btnAddFav, favNote,
-        });
+        favCard.Content.Controls.Add(Ui.ButtonFlow(btnUseFav, btnRemoveFav, btnAddFav));
+        favCard.Content.Controls.Add(Ui.Help("Use selected fills the place ID. Add current resolves and saves name/creator."));
 
-        var grpAccounts = new GroupBox
-        {
-            Text = "Accounts to launch",
-            Location = new Point(16, 322),
-            Size = new Size(888, 224),
-        };
-        _clAccounts.Location = new Point(12, 26);
-        _clAccounts.Size = new Size(440, 184);
-        _clAccounts.IntegralHeight = false;
+        var topRow = Ui.Row(12);
+        topRow.Add(targetCard, 1f);
+        topRow.AddFixed(favCard, 320);
+        stack.Controls.Add(topRow);
+
+        // accounts card
+        var accountsCard = Ui.Card(10);
+        accountsCard.Content.Controls.Add(Ui.Heading("Accounts to launch"));
+
+        _clAccounts.CheckOnClick = true;
         _clAccounts.ItemCheck += (_, _) =>
         {
             if (_clAccounts.IsHandleCreated && !_clAccounts.IsDisposed)
                 BeginInvoke(new Action(UpdateSelectedSummary));
         };
 
-        var btnAll = new Button { Text = "Select all", Location = new Point(470, 26), Size = new Size(110, 28) };
-        var btnNone = new Button { Text = "None", Location = new Point(470, 60), Size = new Size(110, 28) };
-        var btnSquad = new Button { Text = "Check squad", Location = new Point(470, 164), Size = new Size(110, 28) };
-        var lblSquad = new Label { Text = "Squad filter", Location = new Point(470, 100), AutoSize = true };
-        _cmbSquad.Location = new Point(470, 124);
-        _cmbSquad.Width = 150;
-        _cmbSquad.DropDownStyle = ComboBoxStyle.DropDownList;
-        _cmbSquad.Items.Add("(all squads)");
-        foreach (var sq in LaunchPlanner.DistinctSquads(_accounts)) _cmbSquad.Items.Add(sq);
-        _cmbSquad.SelectedIndex = 0;
-        _lblSelected.Location = new Point(640, 30);
-        _lblSelected.Size = new Size(232, 170);
-
+        var btnAll = Ui.Button("Select all", height: 28);
+        var btnNone = Ui.Button("None", height: 28);
+        var btnSquad = Ui.Button("Check squad", height: 28);
         btnAll.Click += (_, _) => SetAllChecked(true);
         btnNone.Click += (_, _) => SetAllChecked(false);
         btnSquad.Click += (_, _) =>
@@ -210,44 +214,68 @@ public sealed class PlayHubDialog : Form
             }
             UpdateSelectedSummary();
         };
-        grpAccounts.Controls.AddRange(new Control[]
-        {
-            _clAccounts, btnAll, btnNone, btnSquad, lblSquad, _cmbSquad, _lblSelected,
-        });
 
-        var lblWave = new Label { Text = "Wave size", Location = new Point(16, 562), AutoSize = true };
-        _numWave.Location = new Point(100, 558);
-        _numWave.Width = 70;
-        _numWave.Minimum = 1;
-        _numWave.Maximum = 50;
-        _numWave.Value = Math.Clamp(settings.WaveSize, 1, 50);
-        var lblDelay = new Label { Text = "Wave delay (sec)", Location = new Point(200, 562), AutoSize = true };
-        _numDelay.Location = new Point(330, 558);
-        _numDelay.Width = 70;
-        _numDelay.Minimum = 0;
-        _numDelay.Maximum = 120;
-        _numDelay.Value = Math.Clamp(settings.WaveDelaySeconds, 0, 120);
-        var waveNote = new Label
-        {
-            Text = "Accounts launch in waves of Wave size with Wave delay between waves. " +
-                   "For private-server split: Balanced = round-robin, Max per server = fill each up to the cap, One per line = account i gets link i.",
-            Location = new Point(430, 550),
-            Size = new Size(474, 60),
-            Tag = Roles.Muted,
-        };
+        Ui.ConfigureInput(_cmbSquad);
+        _cmbSquad.Items.Add("(all squads)");
+        foreach (var sq in LaunchPlanner.DistinctSquads(_accounts)) _cmbSquad.Items.Add(sq);
+        _cmbSquad.SelectedIndex = 0;
 
-        var btnLaunch = new Button { Text = "Launch", Location = new Point(700, 650), Size = new Size(100, 32), Tag = Roles.AccentButton };
+        var side = Ui.Stack(8);
+        var selectFlow = Ui.Flow(6);
+        foreach (var b in new Control[] { btnAll, btnNone, btnSquad })
+        {
+            b.Margin = Padding.Empty;
+            selectFlow.Controls.Add(b);
+        }
+        side.Controls.Add(selectFlow);
+        side.Controls.Add(Ui.Field("Squad filter", _cmbSquad));
+        side.Controls.Add(_lblSelected);
+
+        var acctRow = Ui.Row(12);
+        acctRow.Add(new FixedHost(_clAccounts, 232), 1f);
+        acctRow.AddFixed(side, 236);
+        accountsCard.Content.Controls.Add(acctRow);
+        accountsCard.Content.Controls.Add(Ui.Help("Checked accounts launch in order; accounts already running are skipped."));
+        stack.Controls.Add(accountsCard);
+
+        // waves card
+        var waveCard = Ui.Card(10);
+        var waveRow = Ui.Row(12);
+        waveRow.AddFixed(Ui.Field("Wave size", _numWave), 170);
+        waveRow.AddFixed(Ui.Field("Wave delay (sec)", _numDelay), 170);
+        waveRow.Add(Ui.Help("Accounts launch in waves of Wave size with Wave delay between waves. " +
+                            "For private-server split: Balanced = round-robin, Max per server = fill each up to the cap, One per line = account i gets link i."), 1f);
+        waveCard.Content.Controls.Add(waveRow);
+        stack.Controls.Add(waveCard);
+
+        var body = Ui.ScrollHost(stack, new Padding(22, 18, 22, 20), Roles.Window);
+
+        var btnLaunch = Ui.Button("Launch", primary: true, height: 32);
+        btnLaunch.MinimumSize = new Size(110, 32);
         btnLaunch.Click += (_, _) => TryAccept();
-        var btnCancel = new Button { Text = "Cancel", Location = new Point(808, 650), Size = new Size(96, 32), DialogResult = DialogResult.Cancel };
+        var btnCancel = Ui.Button("Cancel", height: 32);
+        btnCancel.MinimumSize = new Size(96, 32);
+        btnCancel.DialogResult = DialogResult.Cancel;
+        var footer = Ui.Footer(null, btnCancel, btnLaunch);
+        footer.Dock = DockStyle.Fill;
         AcceptButton = btnLaunch;
         CancelButton = btnCancel;
 
-        Controls.AddRange(new Control[]
+        var root = new TableLayoutPanel
         {
-            lblMode, _cmbMode, lblTarget, _txtTarget, btnResolve, _lblInfo,
-            lblJob, _txtJobId, lblFriend, _txtFriend, lblSplit, _cmbSplit, lblMax, _numMaxPerServer,
-            grpFav, grpAccounts, lblWave, _numWave, lblDelay, _numDelay, waveNote, btnLaunch, btnCancel,
-        });
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Tag = Roles.Window,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58f));
+        root.Controls.Add(body, 0, 0);
+        root.Controls.Add(footer, 0, 1);
+        Controls.Add(root);
         Theme.Apply(this);
 
         LoadAccounts();
@@ -303,7 +331,7 @@ public sealed class PlayHubDialog : Form
     {
         _lstFavorites.Items.Clear();
         foreach (var f in _favorites)
-            _lstFavorites.Items.Add(f.Name.Length > 0 ? $"{f.Name} — {f.PlaceId}" : f.PlaceId.ToString());
+            _lstFavorites.Items.Add(f.Name.Length > 0 ? $"{f.Name} - {f.PlaceId}" : f.PlaceId.ToString());
     }
 
     private void AddFavorite(long placeId)
@@ -501,10 +529,10 @@ public sealed class ServerRadarDialog : Form
     private readonly NumericUpDown _numPing = new();
     private readonly CheckBox _chkLowOnly = new() { AutoSize = true, Text = "Only servers at or below ping threshold" };
     private readonly ListView _lv = new();
-    private readonly Label _lblStatus = new() { Tag = Roles.Muted };
-    private readonly Button _btnFetch = new() { Text = "Fetch servers", Size = new Size(120, 30), Tag = Roles.AccentButton };
-    private readonly Button _btnJoin = new() { Text = "Join selected", Size = new Size(120, 30) };
-    private readonly Button _btnRotate = new() { Text = "Rotate accounts", Size = new Size(130, 30) };
+    private readonly WrapLabel _lblStatus = new() { Tag = Roles.Muted };
+    private readonly Button _btnFetch = Ui.Button("Fetch servers", primary: true, height: 30);
+    private readonly Button _btnJoin = Ui.Button("Join selected", height: 30);
+    private readonly Button _btnRotate = Ui.Button("Rotate accounts", height: 30);
 
     private List<ServerInfo> _servers = new();
     private long _placeId;
@@ -516,39 +544,33 @@ public sealed class ServerRadarDialog : Form
         _settings = settings;
 
         Text = "Server Radar";
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
         Branding.Apply(this);
-        ClientSize = new Size(760, 590);
-        Font = new Font("Segoe UI", 9.5f);
+        ClientSize = new Size(940, 720);
+        MinimumSize = new Size(760, 560);
         ShowInTaskbar = false;
 
-        Controls.Add(new Label { Text = "Place ID / URL", Location = new Point(16, 18), AutoSize = true });
-        _txtPlace.Location = new Point(16, 40);
-        _txtPlace.Width = 180;
-        Controls.Add(new Label { Text = "Account (uses cookie + proxy)", Location = new Point(212, 18), AutoSize = true });
-        _cmbAccount.Location = new Point(212, 40);
-        _cmbAccount.Width = 230;
-        _cmbAccount.DropDownStyle = ComboBoxStyle.DropDownList;
+        Ui.ConfigureInput(_txtPlace);
+        _txtPlace.PlaceholderText = "Place ID or roblox.com/games/... URL";
+        Ui.ConfigureInput(_cmbAccount);
+        _cmbAccount.Items.Clear();
         foreach (var a in accounts) _cmbAccount.Items.Add(a.Label);
         if (_cmbAccount.Items.Count > 0) _cmbAccount.SelectedIndex = 0;
-
-        Controls.Add(new Label { Text = "Low ping ≤ (ms)", Location = new Point(458, 18), AutoSize = true });
-        _numPing.Location = new Point(562, 40);
-        _numPing.Width = 70;
+        Ui.ConfigureInput(_numPing);
         _numPing.Minimum = 20;
         _numPing.Maximum = 1000;
         _numPing.Value = 150;
-
-        _btnFetch.Location = new Point(16, 84);
-        _btnFetch.Click += async (_, _) => await FetchAsync();
-        _chkLowOnly.Location = new Point(150, 88);
+        Ui.ConfigureCheck(_chkLowOnly);
+        _chkLowOnly.AutoSize = true;
         _chkLowOnly.Checked = true;
 
-        _lv.Location = new Point(16, 128);
-        _lv.Size = new Size(728, 356);
+        _btnFetch.Click += async (_, _) => await FetchAsync();
+        _btnJoin.Click += async (_, _) => await JoinSelectedAsync();
+        _btnRotate.Click += async (_, _) => await RotateAsync();
+
         _lv.View = View.Details;
         _lv.FullRowSelect = true;
         _lv.HideSelection = false;
@@ -560,30 +582,64 @@ public sealed class ServerRadarDialog : Form
         _lv.Columns.Add("FPS", 80);
         _lv.Columns.Add("Region guess", 100);
 
-        _lblStatus.Location = new Point(16, 494);
-        _lblStatus.Size = new Size(728, 26);
+        var stack = Ui.Stack(14);
 
-        _btnJoin.Location = new Point(16, 536);
-        _btnJoin.Click += async (_, _) => await JoinSelectedAsync();
-        _btnRotate.Location = new Point(148, 536);
-        _btnRotate.Click += async (_, _) => await RotateAsync();
-        var note = new Label
-        {
-            Text = "Server list comes from Roblox's public servers endpoint (needs a valid cookie). " +
-                   "Ping/region fields are whatever Roblox reports; low ping is best-effort. Rotation skips accounts already running.",
-            Location = new Point(292, 528),
-            Size = new Size(452, 48),
-            Tag = Roles.Muted,
-        };
-        var btnClose = new Button { Text = "Close", Location = new Point(648, 536), Size = new Size(96, 32), DialogResult = DialogResult.Cancel };
+        var targetCard = Ui.Card(10);
+        withTargetRow(targetCard);
+        targetCard.Content.Controls.Add(Ui.Notice(NoticeKind.Info, "Best-effort data",
+            "Server list comes from Roblox's public servers endpoint (needs a valid cookie). " +
+            "Ping/region fields are whatever Roblox reports; low ping is best-effort. Rotation skips accounts already running."));
+        stack.Controls.Add(targetCard);
 
-        Controls.AddRange(new Control[]
-        {
-            _txtPlace, _cmbAccount, _numPing, _btnFetch, _chkLowOnly, _lv, _lblStatus,
-            _btnJoin, _btnRotate, note, btnClose,
-        });
+        var listCard = Ui.Card(10);
+        var listHead = Ui.Row(8);
+        listHead.Add(Ui.Heading("Public servers"), 1f);
+        listHead.AddAuto(_btnJoin);
+        listHead.AddAuto(_btnRotate);
+        listCard.Content.Controls.Add(listHead);
+        listCard.Content.Controls.Add(new FixedHost(_lv, 320));
+        listCard.Content.Controls.Add(_lblStatus);
+        stack.Controls.Add(listCard);
+
+        var body = Ui.ScrollHost(stack, new Padding(22, 18, 22, 20), Roles.Window);
+
+        var btnClose = Ui.Button("Close", height: 32);
+        btnClose.MinimumSize = new Size(96, 32);
+        btnClose.DialogResult = DialogResult.Cancel;
+        var footer = Ui.Footer(null, btnClose);
+        footer.Dock = DockStyle.Fill;
         CancelButton = btnClose;
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Tag = Roles.Window,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58f));
+        root.Controls.Add(body, 0, 0);
+        root.Controls.Add(footer, 0, 1);
+        Controls.Add(root);
         Theme.Apply(this);
+
+        void withTargetRow(CardPanel card)
+        {
+            var row = Ui.Row(12);
+            row.Add(Ui.Field("Place ID / URL", _txtPlace), 1f);
+            row.Add(Ui.Field("Account (uses cookie + proxy)", _cmbAccount), 1f);
+            row.Add(Ui.Field("Low ping <= (ms)", _numPing), 1f);
+            card.Content.Controls.Add(row);
+
+            var actionRow = Ui.Row(12);
+            actionRow.AddAuto(_btnFetch);
+            actionRow.AddAuto(_chkLowOnly);
+            card.Content.Controls.Add(actionRow);
+        }
     }
 
     private Account? SelectedAccount() =>
@@ -757,7 +813,7 @@ public sealed class MacrosDialog : Form
     private readonly List<MacroDefinition> _macros;
     private readonly Action<MacroDefinition> _onPlay;
     private readonly ListBox _list = new();
-    private readonly Label _lblDetail = new() { Tag = Roles.Muted };
+    private readonly WrapLabel _lblDetail = new() { Tag = Roles.Muted };
 
     public MacrosDialog(List<MacroDefinition> macros, Action<MacroDefinition> onPlay)
     {
@@ -765,23 +821,25 @@ public sealed class MacrosDialog : Form
         _onPlay = onPlay;
 
         Text = "Macros";
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
         Branding.Apply(this);
-        ClientSize = new Size(620, 430);
-        Font = new Font("Segoe UI", 9.5f);
+        ClientSize = new Size(820, 640);
+        MinimumSize = new Size(720, 560);
         ShowInTaskbar = false;
 
-        _list.Location = new Point(16, 16);
-        _list.Size = new Size(370, 320);
+        _list.IntegralHeight = false;
+        _list.Font = Theme.UI(9f);
         _list.SelectedIndexChanged += (_, _) => UpdateDetail();
 
-        var btnPlay = new Button { Text = "Play selected", Location = new Point(400, 16), Size = new Size(190, 30), Tag = Roles.AccentButton };
-        var btnPixel = new Button { Text = "Add pixel trigger…", Location = new Point(400, 54), Size = new Size(190, 30) };
-        var btnDelete = new Button { Text = "Delete", Location = new Point(400, 92), Size = new Size(190, 30) };
-        var btnClose = new Button { Text = "Close", Location = new Point(504, 384), Size = new Size(96, 32), DialogResult = DialogResult.Cancel };
+        var btnPlay = Ui.Button("Play selected", primary: true, height: 30);
+        var btnPixel = Ui.Button("Add pixel trigger...", height: 30);
+        var btnDelete = Ui.Button("Delete", danger: true, height: 30);
+        var btnClose = Ui.Button("Close", height: 32);
+        btnClose.MinimumSize = new Size(96, 32);
+        btnClose.DialogResult = DialogResult.Cancel;
 
         btnPlay.Click += (_, _) =>
         {
@@ -800,25 +858,53 @@ public sealed class MacrosDialog : Form
         };
         btnPixel.Click += (_, _) => AddPixelTrigger();
 
-        _lblDetail.Location = new Point(400, 138);
-        _lblDetail.Size = new Size(200, 170);
+        var stack = Ui.Stack(14);
+
+        var listCard = Ui.Card(10);
+        listCard.Content.Controls.Add(Ui.Heading("Saved macros"));
+        var listRow = Ui.Row(12);
+        listRow.Add(new FixedHost(_list, 300), 1f);
+        var side = Ui.Stack(8);
+        foreach (var b in new[] { btnPlay, btnPixel, btnDelete })
+        {
+            b.MinimumSize = new Size(190, 30);
+            side.Controls.Add(b);
+        }
+        listRow.AddFixed(side, 190);
+        listCard.Content.Controls.Add(listRow);
+        stack.Controls.Add(listCard);
+
         _lblDetail.Text = "Recording: press F9 while a Roblox window is focused to start/stop. Playback: F10. " +
                           "Macros post keys/clicks to all in-game windows; pixel triggers poll an absolute screen pixel.";
+        var detailCard = Ui.Card(8);
+        detailCard.Content.Controls.Add(Ui.Heading("Selected macro"));
+        detailCard.Content.Controls.Add(_lblDetail);
+        stack.Controls.Add(detailCard);
 
-        var note = new Label
-        {
-            Text = "Macro automation carries a high ban risk and is disabled unless you start recording/playback. " +
-                   "F6 Auto Tap, F8 Input Clone, F9 Record, F10 Play (toggle).",
-            Location = new Point(16, 344),
-            Size = new Size(574, 34),
-            Tag = Roles.Muted,
-        };
+        stack.Controls.Add(Ui.Notice(NoticeKind.Warn, "High ban risk",
+            "Macro automation carries a high ban risk and is disabled unless you start recording/playback. " +
+            "F6 Auto Tap, F8 Input Clone, F9 Record, F10 Play (toggle)."));
 
-        Controls.AddRange(new Control[]
-        {
-            _list, btnPlay, btnPixel, btnDelete, btnClose, _lblDetail, note,
-        });
+        var body = Ui.ScrollHost(stack, new Padding(22, 18, 22, 20), Roles.Window);
+        var footer = Ui.Footer(new Label { Text = "F9 record / F10 play toggle. Macros never start on their own." }, btnClose);
+        footer.Dock = DockStyle.Fill;
         CancelButton = btnClose;
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Tag = Roles.Window,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58f));
+        root.Controls.Add(body, 0, 0);
+        root.Controls.Add(footer, 0, 1);
+        Controls.Add(root);
         Theme.Apply(this);
         RefreshList();
     }
@@ -892,45 +978,132 @@ public sealed class GuideDialog : Form
     {
         Text = "Guide & Safety";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(780, 640);
-        MinimumSize = new Size(640, 520);
-        Font = new Font("Segoe UI", 9.5f);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+        MinimizeBox = false;
+        ClientSize = new Size(940, 760);
+        MinimumSize = new Size(760, 560);
         ShowInTaskbar = false;
         Branding.Apply(this);
+
+        var header = new Panel { Dock = DockStyle.Fill, Tag = Roles.Header, Padding = new Padding(22, 12, 22, 12) };
+        var headerGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Tag = Roles.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        headerGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        var logo = Branding.CreateLogo(38);
+        var pic = new PictureBox
+        {
+            Image = logo,
+            Size = new Size(38, 38),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.Transparent,
+            Tag = Roles.Transparent,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(0, 0, 12, 0),
+        };
+        pic.Disposed += (_, _) => logo?.Dispose();
+
+        var titles = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Tag = Roles.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        titles.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        titles.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        titles.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        titles.Controls.Add(new Label
+        {
+            Text = "Guide & Safety",
+            AutoSize = true,
+            Font = Theme.UI(13f, bold: true),
+            Tag = Roles.OnHeader,
+            Margin = Padding.Empty,
+        }, 0, 0);
+        titles.Controls.Add(new Label
+        {
+            Text = "What each tool, hotkey and safety limit does. Automation stays off until you enable it.",
+            AutoSize = true,
+            Font = Theme.UI(8.5f),
+            Tag = Roles.OnHeaderMuted,
+            Margin = new Padding(0, 2, 0, 0),
+        }, 0, 1);
+
+        headerGrid.Controls.Add(pic, 0, 0);
+        headerGrid.Controls.Add(titles, 1, 0);
+        header.Controls.Add(headerGrid);
 
         var box = new RichTextBox
         {
             Dock = DockStyle.Fill,
             ReadOnly = true,
             BorderStyle = BorderStyle.None,
-            BackColor = SystemColors.Window,
-            ForeColor = SystemColors.WindowText,
-            Font = new Font("Segoe UI", 10f),
+            Font = Theme.UI(9.25f),
             Text = GuideText,
             DetectUrls = false,
+            WordWrap = true,
+            ScrollBars = RichTextBoxScrollBars.Vertical,
+            Tag = Roles.Surface,
         };
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = 54, Padding = new Padding(14, 10, 14, 10) };
-        var btnClose = new Button { Text = "Close", Dock = DockStyle.Right, Width = 110, Height = 32, DialogResult = DialogResult.OK };
-        bottom.Controls.Add(btnClose);
-        var lbl = new Label
+        var body = new Panel { Dock = DockStyle.Fill, Tag = Roles.Window, Padding = new Padding(20, 16, 20, 12) };
+        var card = new CardBox
         {
             Dock = DockStyle.Fill,
-            Text = "Use at your own risk. Multi-client use and automation can violate Roblox rules and get accounts banned.",
-            TextAlign = ContentAlignment.MiddleLeft,
-            Tag = Roles.Muted,
+            SurfaceRole = Roles.Surface,
+            CornerRadius = 5,
+            Padding = new Padding(14, 12, 14, 12),
         };
-        bottom.Controls.Add(lbl);
+        card.Controls.Add(box);
+        body.Controls.Add(card);
 
-        Controls.Add(box);
-        Controls.Add(bottom);
+        var btnClose = Ui.Button("Close", height: 32);
+        btnClose.MinimumSize = new Size(96, 32);
+        btnClose.DialogResult = DialogResult.OK;
+        var footer = Ui.Footer(
+            new Label { Text = "Use at your own risk. Multi-client use and automation can violate Roblox rules and get accounts banned." },
+            btnClose);
+        footer.Dock = DockStyle.Fill;
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            Tag = Roles.Window,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 70f));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 58f));
+        root.Controls.Add(header, 0, 0);
+        root.Controls.Add(body, 0, 1);
+        root.Controls.Add(footer, 0, 2);
+        Controls.Add(root);
         AcceptButton = btnClose;
         CancelButton = btnClose;
+        Theme.Apply(this);
     }
 
     private const string GuideText =
         "GLUA MULTI - GUIDE & SAFETY\n" +
         "================================\n\n" +
         "1. FIRST START\n" +
+        "  Not shown once a client folder and at least one account are ready; Skip for now hides it until needed again.\n" +
         "- Pick the client folder containing RobloxPlayerBeta.exe (the folder is untouched unless you explicitly enable\n" +
         "  Smooth Plastic, which moves heavy textures into a local .gluamulti-smooth-plastic backup and restores them).\n" +
         "- Each running slot gets a directory junction under %LOCALAPPDATA%\\GLuaMulti\\slots\\slotN that points back to the\n" +
@@ -994,11 +1167,11 @@ public sealed class GuideDialog : Form
         "  and a Windows restart where noted. Pagefile and performance dialogs are also available from Windows.\n\n" +
         "7. INTEGRATIONS & VAULT\n" +
         "- Discord webhook / Telegram bot are opt-in; secrets are DPAPI-encrypted. Notifications contain only slot, label\n" +
-        "  and reason — never cookies or private server links. Use 'Send test notification' in Settings.\n" +
+        "  and reason - never cookies or private server links. Use 'Send test notification' in Settings.\n" +
         "- Proxy: per-account or global default used for all Roblox API calls (cookie checks, link resolution, Server Radar,\n" +
-        "  presence). Roblox game traffic does not use this setting — use Windows/VPN proxying for game traffic.\n\n" +
+        "  presence). Roblox game traffic does not use this setting - use Windows/VPN proxying for game traffic.\n\n" +
         "8. HOTKEYS (toggle in Settings, global while the app runs)\n" +
-        "- F6: Auto Tap on all in-game windows (configure button/interval/jitter/position in Settings -> Guard).\n" +
+        "- F6: Auto Tap on all in-game windows (configure button/interval/jitter/position in Settings > Guard & automation).\n" +
         "- F7: Quick zoom for the focused Roblox window (or selected instance row) - 640x360 compact corner.\n" +
         "- F8: Input Clone (keys pressed in the focused Roblox window are posted to the other active windows).\n" +
         "- F9: Start/stop macro recording (recorded relative to the focused Roblox window).\n" +

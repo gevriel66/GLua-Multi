@@ -792,7 +792,7 @@ public sealed class InstanceManager : IDisposable
                         inst.HungChecks = 0;
                         if (inst.AccountId.HasValue && inst.PlaceId.HasValue && !inst.UserStopRequested)
                         {
-                            inst.StatusNote = "Window frozen — restarting";
+                            inst.StatusNote = "Window frozen - restarting";
                             changed = true;
                             SendNotification($"Slot {inst.Slot} ({inst.Label}) window frozen, restarting.");
                             _ = ScheduleRejoinAsync(inst, "frozen window");
@@ -1231,7 +1231,7 @@ public sealed class InstanceManager : IDisposable
             !ErrorCatalog.ShouldAutoRejoin(inst.LastErrorCode.Value, _settings.RejoinOnKick))
         {
             inst.RejoinBlocked = true;
-            inst.StatusNote = ErrorCatalog.Describe(inst.LastErrorCode.Value) + " — auto-rejoin disabled";
+            inst.StatusNote = ErrorCatalog.Describe(inst.LastErrorCode.Value) + " - auto-rejoin disabled";
             return false;
         }
 

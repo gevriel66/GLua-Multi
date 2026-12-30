@@ -18,7 +18,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) =>
-            MessageBox.Show(e.Exception.Message, "GLua Multi — error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(e.Exception.Message, "GLua Multi - error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         Application.Run(new MainForm());
         return 0;
     }

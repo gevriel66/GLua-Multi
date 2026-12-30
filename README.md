@@ -2,7 +2,7 @@
   <img src="assets/glua-logo.png" alt="GLua" width="150">
 </p>
 
-# GLua Multi — Instance Manager
+# GLua Multi - Instance Manager
 
 [GLua](https://glua.app/) · [Discord](https://discord.gg/glua)
 
@@ -11,7 +11,7 @@ side by side from the same client folder (`RobloxPlayerBeta.exe`), with cookie-b
 Play Hub batch launching, monitoring, guard options, window layouts, Multi-View and opt-in
 automation.
 
-- **Download:** [Latest release](https://github.com/gevriel66/GLua-Multi/releases/latest) —
+- **Download:** [Latest release](https://github.com/gevriel66/GLua-Multi/releases/latest) -
   `GLuaMulti-<version>-portable.zip` (or standalone `GLuaMulti-<version>.exe`) with
   `SHA256SUMS.txt`
 - **Source:** `src\GLuaMulti\`
@@ -87,7 +87,7 @@ automation.
   F7), Turbo compact (320×180), Micro Stamp (240×150), turn off/restore all screens, hide/show
   the Windows taskbar, move to the next monitor, trim RAM.
 - **Multi-View:** a grid of live DWM thumbnails of every running window with per-tile actions and
-  double-click focus. Read-only DWM composites — nothing is injected into the client.
+  double-click focus. Read-only DWM composites - nothing is injected into the client.
 - **Graphics presets & lowered FPS caps:** Default / Low / Minimal / Custom using only flags from
   Roblox's published allowlist, renderer choice (Auto / D3D11 / Vulkan / OpenGL), an optional
   disable-DPI scaling flag and extra Custom toggles (texture mips, post-processing, high-res mips,
@@ -118,9 +118,16 @@ automation.
   and kernel standby sweep through explicit UAC-elevated helpers; plus links to Windows
   Performance Options / Advanced System Properties. Admin-only changes are never written silently,
   and pagefile/page-combining changes note that a Windows restart is required.
+- **Redesigned interface:** warm ink/gold dark and parchment light themes matching glua.app, a
+  card-based Main window with account/instance tables, Lucide icon buttons, grouped Settings
+  sidebar (Workspace, Performance, Automation, Connections), a staged Account dialog with a
+  cookie-help side panel (steps, full-access warning, DPAPI note), and a first-run onboarding
+  checklist (choose client folder, add account, launch) shown instead of empty tables. Onboarding
+  can be skipped with **Skip for now** and stays hidden until needed again (`onboarding.done`).
 - **Themes & languages:** Dark/Light themes; English, Indonesian and Filipino UI strings.
 - **Tray & hotkeys:** minimize to tray and global F6–F10 hotkeys (toggleable).
-- **Guide & Safety:** built-in guidebook shown once on first run and available from Tools.
+- **Guide & Safety:** built-in guidebook covering setup, cookies, Play Hub, guards, performance,
+  Windows tools and safety limits; available from the header, onboarding and Tools.
 - **Diagnostics:** copy a plain-text report (app/client version, OS, layout/graphics summary,
   running instances; never cookies or private server links).
 
@@ -131,7 +138,7 @@ automation.
   links.
 - **Proxy support:** per-account or global default proxy (`ip:port`, `ip:port:user:pass`,
   `http://user:pass@host:port`) for app-side Roblox API calls. Roblox game traffic does not read
-  this setting — use Windows/VPN proxying if you need per-game proxying.
+  this setting - use Windows/VPN proxying if you need per-game proxying.
 - **Encrypted vault:** export/import accounts, favorites and macros as a password-protected
   `.gluavault` file (PBKDF2-SHA256 100,000 iterations + AES-256-GCM). Import merges by User ID /
   username and never writes plaintext cookies to disk.
@@ -148,41 +155,52 @@ documented Win32 hooks.
 ## How to use
 
 1. Download the release zip, extract it and run `GLuaMulti.exe`.
-2. GLua Multi looks for the folder containing `RobloxPlayerBeta.exe` next to the app (or in a
-   sibling `WEAO-LIVE-WindowsPlayer-*` folder / the official install under
-   `%LOCALAPPDATA%\Roblox\Versions`). If it is wrong, click **Change folder…** or set it in
-   **Settings → General**.
-3. **+ Add account**: paste the `.ROBLOSECURITY` cookie, optionally fill in the default place ID,
-   private server link, squad/tag/note, proxy and per-account overrides, and leave "Validate cookie
-   with Roblox" checked so username and User ID are filled in. Click **Save**.
-4. Select an account and click **Launch** (or **Launch all**). If no place ID or private server
-   link is set when launching manually, the app asks for a place ID (leave empty to open the app
-   home without auto-login).
+2. On first run, the onboarding checklist replaces the empty tables: **Choose folder...**, **Add
+   account**, then **Launch**. You can also click the client chip at the top to change the folder
+   (GLua Multi looks for the folder containing `RobloxPlayerBeta.exe` next to the app, in a sibling
+   `WEAO-LIVE-WindowsPlayer-*` folder, or in the official install under
+   `%LOCALAPPDATA%\Roblox\Versions`), or set it in **Settings → General**. Use **Skip for now** to
+   hide onboarding.
+3. **Add account** opens a staged form: paste the `.ROBLOSECURITY` cookie on the left (with a
+   cookie-help side panel, full-access warning and DPAPI note), optionally expand **Per-account
+   overrides** or **Organization, notes & proxy**, fill in default place ID, private server link,
+   squad/tag/note and proxy, and leave "Validate cookie with Roblox" checked so username and User ID
+   are filled in. Click **Save account**.
+4. Select an account and click **Launch selected** (or **Launch all**). If no place ID or private
+   server link is set when launching manually, the app asks for a place ID (leave empty to open the
+   app home without auto-login).
 5. **Play Hub** opens the batch launcher: pick a mode, paste targets/links, check accounts (or a
    squad), choose wave size/delay, then **Launch**.
-6. **Launch manual client** opens an instance without an account (app home / manual login).
-7. Use the instance toolbar for **Arrange**, **Multi-View**, **Focus**, **Rejoin now**, **Kill**,
-   **Kill all**, **Auto-rejoin on disconnect**, and **Rename window titles**. Right-click an
-   instance for borderless, ghost, quick zoom (F7), Turbo compact, Micro Stamp, turn off/restore
-   screens, next monitor, taskbar and RAM-trim actions.
+6. **Tools → Launch manual client** opens an instance without an account (app home / manual login).
+7. Use the Accounts and Running instances card toolbars for **Add account**, **Import cookies...**,
+   **Check cookie**, **Edit**, **Remove**, **Refresh all**, **Clean expired**, **Arrange**,
+   **Multi-View**, **Focus**, **Rejoin now**, **Kill**, **Kill all**, **Auto-rejoin on disconnect**,
+   and **Rename window titles**. Right-click an instance for borderless, ghost, quick zoom (F7),
+   Turbo compact, Micro Stamp, turn off/restore screens, next monitor, taskbar and RAM-trim actions.
 8. **Boost** applies one of the fixed performance profiles (and offers Deep RAM sweep / cache
-   flush). **Tools** contains Multi-View, Server Radar, Macros, vault export/import, diagnostics,
-   language, taskbar, window restore and the guidebook.
-9. **Settings** tabs:
-   - **General:** client folder, max instances, theme, language, process priority, default place
-     ID/link, launch behavior, tray/hotkeys, title template, diagnostics.
-   - **Window layout:** mode, columns/rows, size, gap, auto-arrange, save/apply positions.
-   - **Graphics:** preset, renderer, lowered FPS cap, GlobalBasicSettings quality, mute/full mute,
-     Smooth Plastic, DPI scaling, apply-on-launch, Custom options.
-   - **Auto-rejoin:** enable, delay, attempts, rename titles, auto-stop, rolling restart.
-   - **Guard & automation:** kick handling, per-hour cap/cooldown, Anti-AFK, presence/freeze
-     watchdogs, Auto Tap configuration.
-   - **Integrations:** Discord/Telegram secrets, notification toggles, test message.
-   - **Performance & OS:** Boost profile, CPU ceiling/Job Object, E-core/background pinning,
-     Thermal Guard/Cool Mode, staggered launch and screen-off on launch, auto-trim, memory sweep,
-     Memory Safety Brake, memory priority, EcoQoS, hardware scan, default proxy, GPU preference,
-     pagefile/standby/page-combining admin helpers and Windows performance dialogs.
-   - **Play Hub:** custom launcher exe, wave size/delay.
+   flush). **Tools** contains Launch manual client, Multi-View, Server Radar, Macros, vault
+   export/import, diagnostics, language, taskbar, window restore and the guidebook. The header has
+   the client folder chip, the Dark/Light theme toggle, **Settings**, and **Guide & safety**.
+9. **Settings** uses a grouped sidebar:
+   - **Workspace → General:** client folder, max instances, theme, language, process priority,
+     default place ID/link, launch behavior, tray/hotkeys, title template, diagnostics.
+   - **Workspace → Window layout:** mode, columns/rows, size, gap, auto-arrange, save/apply
+     positions.
+   - **Workspace → Play Hub:** custom launcher exe, wave size/delay.
+   - **Performance → Graphics & FPS:** full-width performance profile cards, preset, renderer,
+     lowered FPS cap segmented control, GlobalBasicSettings quality, mute/full mute, Smooth
+     Plastic, DPI scaling, apply-on-launch, Custom options.
+   - **Performance → Performance & OS:** Boost profile actions, CPU ceiling/Job Object,
+     E-core/background pinning, Thermal Guard/Cool Mode, staggered launch and screen-off on launch,
+     auto-trim, memory sweep, Memory Safety Brake, memory priority, EcoQoS, hardware scan, default
+     proxy, GPU preference, pagefile/standby/page-combining admin helpers and Windows performance
+     dialogs.
+   - **Automation → Auto-rejoin:** enable, delay, attempts, rename titles, auto-stop, rolling
+     restart.
+   - **Automation → Guard & automation:** kick handling, per-hour cap/cooldown, Anti-AFK,
+     presence/freeze watchdogs, Auto Tap configuration.
+   - **Connections → Integrations:** Discord/Telegram secrets, notification toggles, test message.
+   Settings has a sticky **Cancel / Save changes** footer.
 
 Settings and accounts live in `%APPDATA%\GLuaMulti\settings.json` and `accounts.json`; macros live
 in `macros.json`. All files are schema-versioned and older files are migrated automatically.
@@ -210,7 +228,7 @@ notification endpoint, or a proxy you configure.
   overrides are turned off. `GlobalBasicSettings_13.xml` is patched from its backup for lowered
   FPS caps, quality and mute; backups are kept until overrides are disabled. Smooth Plastic moves
   only `.png`/`.dds` files under the two texture roots into a manifest-tracked backup folder and
-  restores them on demand — moved textures are never injected or edited.
+  restores them on demand - moved textures are never injected or edited.
 - **CPU & memory tuning:** Job Objects provide hard CPU rate caps via `SetInformationJobObject`;
   EcoQoS, memory priority and affinity use documented Win32 process APIs, and Thermal Guard samples
   CPU load with `GetSystemTimes` plus best-effort ACPI temperature. All changes are app-side and
@@ -239,7 +257,7 @@ notification endpoint, or a proxy you configure.
   locks or rewrites the file.
 - **Smooth Plastic moves files in your client folder.** It is off by default and reversible, but
   running clients can lock textures so some moves may be skipped; close clients before enabling.
-  Only `.png`/`.dds` files under `content\textures` and `PlatformContent\pc\textures` are moved —
+  Only `.png`/`.dds` files under `content\textures` and `PlatformContent\pc\textures` are moved -
   `brdfLUT.dds`, `wangIndex.dds` and `ui` are always preserved.
 - **CPU, thermal, memory and admin helpers are best effort.** Job Object ceilings, E-core pinning,
   Thermal Guard/Cool Mode, EcoQoS, memory priority and memory sweeps depend on Windows version,
@@ -269,6 +287,9 @@ The GLua name, the GLua logo and the GLua Multi app icon (`assets/`,
 `src/GLuaMulti/Assets/`) are brand assets of GLua and are **not** covered by the MIT License;
 forks and redistributions must use their own name and icon. Roblox is a trademark of Roblox
 Corporation; GLua Multi is not affiliated with or endorsed by Roblox Corporation.
+
+Bundled UI fonts: Archivo and JetBrains Mono under the SIL Open Font License 1.1, and Lucide icons
+under the ISC License; license texts are in `assets/fonts/`.
 
 ## Build & test
 

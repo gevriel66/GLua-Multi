@@ -7,6 +7,25 @@ All notable changes to GLua Multi are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **UI redesign (GLua warm ink/gold):** new design system with embedded Archivo, JetBrains Mono and
+  Lucide icon fonts; warm ink/gold dark and warm parchment light palettes; squared status badges
+  and badges instead of pills. Main window is now card-based with an action bar, owner-drawn
+  account and instance tables, per-card action toolbars/footers, a status bar (accounts, running,
+  boost profile, singleton lock, version), and a clickable client-folder chip.
+- **First-run onboarding checklist:** three-step cards (choose client folder, add account, launch
+  and arrange) shown instead of empty tables when no client folder/account is ready, with cookie
+  help, Guide & safety and **Skip for now** (persisted to `onboarding.done`).
+- **Grouped Settings sidebar:** Workspace (General, Window layout, Play Hub), Performance
+  (Graphics & FPS, Performance & OS), Automation (Auto-rejoin, Guard & automation), Connections
+  (Integrations); scrollable card pages, performance profile cards, FPS cap segmented control,
+  notice panels and a sticky Save/Cancel footer.
+- **Account dialog redesign:** staged cards, visible **How to get your cookie** side panel with six
+  steps, full-access warning and DPAPI privacy note, collapsible per-account overrides and
+  organization/notes/proxy sections, inline cookie validation, and sticky Validate/Clear/Cancel/Save
+  footer.
+- **Themed tools windows:** Play Hub, Server Radar, Macros, Guide & Safety and Multi-View now use
+  the shared cards, wrapped labels, themed menus and sticky footers; Guide & Safety covers the new
+  Settings sidebar and Boost profiles.
 - **Performance profiles (Boost):** Default Visuals, Balanced 30 FPS, Silent Multi-Run,
   Feather Texture and Zero-GPU Stealth. Each profile is a fixed bundle applied to explicit
   settings, allowlisted graphics flags, `GlobalBasicSettings_13.xml` and Smooth Plastic state,
@@ -32,7 +51,7 @@ All notable changes to GLua Multi are documented here. The format follows
 - **Hardware scan & window tools:** expanded scan with CPU/hybrid topology, GPU/VRAM (DXGI with
   registry fallback), RAM, pagefile, disk free space, bottleneck and per-profile safe-slot
   estimates; F7 Quick Zoom hotkey, Turbo compact (320×180), Micro Stamp (240×150), turn off /
-  restore all screens, and updated Guide & Safety and Performance / Graphics settings tabs.
+  restore all screens, and updated Guide & Safety and the Performance sidebar pages.
 - **Tests:** CoreSmoke expanded from 63 to 78 checks covering migration v4, performance profiles,
   FPS caps, allowlisted custom flags, CPU rate/topology helpers, memory pressure, pagefile
   recommendations, hardware scan, GlobalBasicSettings apply/restore and Smooth Plastic

@@ -11,8 +11,17 @@ namespace GLuaMulti.UI;
 public sealed class MultiViewForm : Form
 {
     private readonly InstanceManager _manager;
-    private readonly Panel _canvas = new() { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(8) };
-    private readonly Label _lblStatus = new() { Dock = DockStyle.Bottom, Height = 26, Tag = Roles.Muted, Padding = new Padding(10, 4, 0, 0) };
+    private readonly Panel _canvas = new() { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(14), Tag = Roles.Window };
+    private readonly Label _lblStatus = new()
+    {
+        Dock = DockStyle.Fill,
+        AutoSize = false,
+        UseMnemonic = false,
+        TextAlign = ContentAlignment.MiddleLeft,
+        Padding = new Padding(18, 0, 18, 0),
+        Font = Theme.Mono(8f),
+        Tag = Roles.OnHeaderMuted,
+    };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
     private readonly Dictionary<int, Tile> _tiles = new();
     private bool _closing;
@@ -33,24 +42,89 @@ public sealed class MultiViewForm : Form
 
         Text = "Multi-View";
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(1020, 680);
-        MinimumSize = new Size(560, 400);
-        Font = new Font("Segoe UI", 9.5f);
+        ClientSize = new Size(1080, 720);
+        MinimumSize = new Size(640, 440);
         ShowInTaskbar = true;
         Branding.Apply(this);
 
-        var head = new Label
+        var header = new Panel { Dock = DockStyle.Fill, Tag = Roles.Header, Padding = new Padding(18, 8, 18, 8) };
+        var headerGrid = new TableLayoutPanel
         {
-            Dock = DockStyle.Top,
-            Height = 30,
-            Text = "Live window thumbnails — double-click a tile to focus, right-click for window actions.",
-            Tag = Roles.Muted,
-            Padding = new Padding(10, 6, 0, 0),
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Tag = Roles.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
         };
+        headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        headerGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        headerGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-        Controls.Add(_canvas);
-        Controls.Add(head);
-        Controls.Add(_lblStatus);
+        var brand = new TableLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 2,
+            Tag = Roles.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            Anchor = AnchorStyles.Left,
+        };
+        brand.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        brand.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        brand.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        brand.Controls.Add(new Label
+        {
+            Text = "Multi-View",
+            AutoSize = true,
+            Font = Theme.UI(13f, semibold: true),
+            Tag = Roles.OnHeader,
+            Margin = Padding.Empty,
+        }, 0, 0);
+        brand.Controls.Add(new Label
+        {
+            Text = "Live window thumbnails - double-click a tile to focus, right-click for window actions.",
+            AutoSize = true,
+            Font = Theme.UI(8.5f),
+            Tag = Roles.OnHeaderMuted,
+            Margin = new Padding(0, 2, 0, 0),
+        }, 0, 1);
+
+        var readOnly = new Label
+        {
+            Text = "READ-ONLY DWM COMPOSITES",
+            AutoSize = true,
+            Font = Theme.Mono(7.5f, semibold: true),
+            Tag = Roles.OnHeaderMuted,
+            Anchor = AnchorStyles.Right,
+            Margin = Padding.Empty,
+        };
+        headerGrid.Controls.Add(brand, 0, 0);
+        headerGrid.Controls.Add(readOnly, 1, 0);
+        header.Controls.Add(headerGrid);
+
+        var statusBar = new Panel { Dock = DockStyle.Fill, Tag = Roles.StatusBar };
+        statusBar.Controls.Add(_lblStatus);
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            Tag = Roles.Window,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 62f));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28f));
+        root.Controls.Add(header, 0, 0);
+        root.Controls.Add(_canvas, 0, 1);
+        root.Controls.Add(statusBar, 0, 2);
+        Controls.Add(root);
         Theme.Apply(this);
 
         _canvas.Resize += (_, _) => LayoutTiles();
@@ -110,20 +184,23 @@ public sealed class MultiViewForm : Form
 
     private void CreateTile(LiveInstance inst)
     {
-        var host = new Panel
+        var host = new CardBox
         {
-            BorderStyle = BorderStyle.FixedSingle,
-            BackColor = Color.Black,
-            Tag = Roles.Transparent,
+            SurfaceRole = Roles.Surface,
+            CornerRadius = 5,
+            Padding = new Padding(4, 4, 4, 4),
         };
         var thumb = new Panel { Dock = DockStyle.Fill, BackColor = Color.Black };
         var caption = new Label
         {
             Dock = DockStyle.Bottom,
-            Height = 24,
+            Height = 28,
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(6, 0, 0, 0),
-            Tag = Roles.Muted,
+            Padding = new Padding(4, 0, 0, 0),
+            Font = Theme.Mono(8.25f, semibold: true),
+            Tag = Roles.Secondary,
+            ForeColor = Theme.Current.Secondary,
+            BackColor = Color.Transparent,
         };
         host.Controls.Add(thumb);
         host.Controls.Add(caption);
@@ -146,6 +223,7 @@ public sealed class MultiViewForm : Form
         menu.Items.Add("Trim RAM", null, (_, _) => TrimSlot(inst.Slot));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Kill", null, (_, _) => _manager.Kill(inst.Slot));
+        Theme.StyleMenu(menu);
         host.ContextMenuStrip = menu;
         thumb.ContextMenuStrip = menu;
         caption.ContextMenuStrip = menu;

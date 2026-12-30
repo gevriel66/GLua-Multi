@@ -25,6 +25,13 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\glua-multi.ico" LogicalName="GLuaMulti.Assets.glua-multi.ico" />
+    <EmbeddedResource Include="..\..\assets\glua-logo.png" LogicalName="GLuaMulti.Assets.glua-logo.png" />
+    <EmbeddedResource Include="..\..\assets\fonts\Archivo-Regular.ttf" LogicalName="GLuaMulti.Assets.Fonts.Archivo-Regular.ttf" />
+    <EmbeddedResource Include="..\..\assets\fonts\Archivo-SemiBold.ttf" LogicalName="GLuaMulti.Assets.Fonts.Archivo-SemiBold.ttf" />
+    <EmbeddedResource Include="..\..\assets\fonts\Archivo-Bold.ttf" LogicalName="GLuaMulti.Assets.Fonts.Archivo-Bold.ttf" />
+    <EmbeddedResource Include="..\..\assets\fonts\JetBrainsMono-Regular.ttf" LogicalName="GLuaMulti.Assets.Fonts.JetBrainsMono-Regular.ttf" />
+    <EmbeddedResource Include="..\..\assets\fonts\JetBrainsMono-SemiBold.ttf" LogicalName="GLuaMulti.Assets.Fonts.JetBrainsMono-SemiBold.ttf" />
+    <EmbeddedResource Include="..\..\assets\fonts\lucide.ttf" LogicalName="GLuaMulti.Assets.Fonts.lucide.ttf" />
   </ItemGroup>
 
 </Project>

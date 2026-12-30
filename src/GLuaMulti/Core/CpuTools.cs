@@ -15,8 +15,8 @@ public sealed record CpuTopology(
     ulong AllMask)
 {
     public string Summary => IsHybrid
-        ? $"{PhysicalCores} cores ({PerformanceCores}P + {EfficiencyCores}E), {LogicalProcessors} threads — hybrid CPU detected"
-        : $"{PhysicalCores} cores, {LogicalProcessors} threads — no hybrid P/E split detected";
+        ? $"{PhysicalCores} cores ({PerformanceCores}P + {EfficiencyCores}E), {LogicalProcessors} threads - hybrid CPU detected"
+        : $"{PhysicalCores} cores, {LogicalProcessors} threads - no hybrid P/E split detected";
 }
 
 /// <summary>Hybrid CPU detection, process affinity pinning and safe Job Object CPU ceilings.</summary>

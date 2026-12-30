@@ -6,7 +6,7 @@ namespace GLuaMulti.Core;
 /// <summary>
 /// App-side input helpers (no DLL injection, no process memory writes): posts window messages
 /// for Anti-AFK, Auto Tap, Input Clone and Macro playback, and provides low-level input hooks
-/// for the recorder / clone source. Higher ban risk — disabled by default.
+/// for the recorder / clone source. Higher ban risk - disabled by default.
 /// </summary>
 public static class Automation
 {
@@ -328,7 +328,7 @@ public sealed class InputHook : IDisposable
     private readonly int _ownPid = Environment.ProcessId;
     private bool _disposed;
 
-    /// <summary>(vk, isDown) — global hotkeys F6..F10 are filtered out.</summary>
+    /// <summary>(vk, isDown) - global hotkeys F6..F10 are filtered out.</summary>
     public event Action<int, bool>? KeyEvent;
     /// <summary>(screenX, screenY, button: 1 left / 2 right, isDown)</summary>
     public event Action<int, int, int, bool>? MouseEvent;

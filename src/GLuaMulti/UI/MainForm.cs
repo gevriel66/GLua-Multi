@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Text;
 using GLuaMulti.Core;
@@ -31,37 +32,46 @@ public sealed class MainForm : Form
     // header
     private readonly Label _lblTitle = new();
     private readonly Label _lblSubtitle = new();
+    private readonly Label _lblClientPath = new();
+    private readonly CardBox _clientChip = new() { CornerRadius = 4, SurfaceRole = Roles.Surface, Padding = new Padding(6, 2, 4, 2) };
     private readonly Button _btnBrowse = new();
-    private readonly Button _btnTheme = new();
-    private readonly Button _btnSettings = new();
-    private readonly Button _btnPlayHub = new();
-    private readonly Button _btnBoost = new();
-    private readonly Button _btnTools = new();
+    private readonly IconGlyphButton _btnTheme = new();
+    private readonly GlyphButton _btnSettings = Ui.GlyphButton(IconGlyph.Settings, "Settings", ghost: true, height: 32);
+
+    // action bar
+    private readonly GlyphButton _btnPlayHub = Ui.GlyphButton(IconGlyph.Play, "Play Hub", primary: true, height: 32);
+    private readonly GlyphButton _btnBoost = Ui.GlyphButton(IconGlyph.Zap, "Boost", height: 32);
+    private readonly GlyphButton _btnTools = Ui.GlyphButton(IconGlyph.Wrench, "Tools", height: 32);
+    private readonly Button _btnLaunchAccount = Ui.Button("Launch selected", height: 32);
+    private readonly Button _btnLaunchAll = Ui.Button("Launch all", height: 32);
+    private readonly GlyphButton _btnGuide = Ui.GlyphButton(IconGlyph.BookOpen, "Guide & safety", ghost: true, height: 32);
 
     // accounts
     private readonly ListView _lvAccounts = new();
     private readonly Label _lblAccountsHead = new();
-    private readonly Button _btnAddAccount = new();
-    private readonly Button _btnEditAccount = new();
-    private readonly Button _btnRemoveAccount = new();
-    private readonly Button _btnCheckAccount = new();
-    private readonly Button _btnRefreshAll = new();
-    private readonly Button _btnCleanExpired = new();
-    private readonly Button _btnImportCookies = new();
-    private readonly Button _btnLaunchAccount = new();
-    private readonly Button _btnLaunchAll = new();
-    private readonly Button _btnLaunchManual = new();
+    private readonly Badge _badgeAccounts = new() { Kind = BadgeKind.Neutral };
+    private readonly GlyphButton _btnAddAccount = Ui.GlyphButton(IconGlyph.Plus, "Add account", primary: true, small: true);
+    private readonly Button _btnEditAccount = Ui.Button("Edit", ghost: true, height: 28);
+    private readonly Button _btnRemoveAccount = Ui.Button("Remove", ghost: true, height: 28);
+    private readonly Button _btnCheckAccount = Ui.Button("Check cookie", height: 28);
+    private readonly Button _btnRefreshAll = Ui.Button("Refresh all", ghost: true, height: 28);
+    private readonly Button _btnCleanExpired = Ui.Button("Clean expired", ghost: true, height: 28);
+    private readonly Button _btnImportCookies = Ui.Button("Import cookies...", height: 28);
+    private readonly Label _lblAccountsNote = new();
 
     // instances
     private readonly ListView _lvInstances = new();
     private readonly Label _lblInstancesHead = new();
-    private readonly SplitContainer _split = new();
-    private readonly Button _btnArrange = new();
-    private readonly Button _btnMultiView = new();
-    private readonly Button _btnFocus = new();
-    private readonly Button _btnRejoin = new();
-    private readonly Button _btnKill = new();
-    private readonly Button _btnKillAll = new();
+    private readonly Badge _badgeInstances = new() { Kind = BadgeKind.Neutral };
+    private readonly GlyphButton _btnArrange = Ui.GlyphButton(IconGlyph.ChevronDown, "Arrange", small: true);
+    private readonly Button _btnMultiView = Ui.Button("Multi-View", height: 28);
+    private readonly Button _btnKillAll = Ui.Button("Kill all", danger: true, height: 28);
+    private readonly Button _btnFocus = Ui.Button("Focus", primary: true, height: 28);
+    private readonly Button _btnRejoin = Ui.Button("Rejoin now", height: 28);
+    private readonly Button _btnTrim = Ui.Button("Trim RAM", ghost: true, height: 28);
+    private readonly Button _btnScreensOff = Ui.Button("Turn off screens", ghost: true, height: 28);
+    private readonly Button _btnScreensOn = Ui.Button("Restore screens", ghost: true, height: 28);
+    private readonly Button _btnKill = Ui.Button("Kill", danger: true, height: 28);
     private readonly CheckBox _chkAutoRejoin = new();
     private readonly CheckBox _chkRename = new();
 
@@ -69,6 +79,37 @@ public sealed class MainForm : Form
     private readonly Label _lblStatus = new();
     private readonly Label _lblLock = new();
     private readonly Label _lblCount = new();
+    private readonly Label _lblBoost = new();
+    private readonly Label _lblVersion = new();
+
+    // body / onboarding
+    private readonly Panel _bodyHost = new() { Dock = DockStyle.Fill, Tag = Roles.Window };
+    private readonly Panel _mainHost = new() { Dock = DockStyle.Fill, Tag = Roles.Window, Padding = new Padding(18, 4, 18, 10) };
+    private Control _onboardHost = null!;
+    private StackPanel _onboardContent = null!;
+    private readonly Label _lblClientTag = new();
+    private readonly GlyphBox _lblClientIcon = new(IconGlyph.Folder, 9.5f);
+    private readonly ToolTip _tipTheme = new();
+    private readonly ImageList _acctRowImages = new() { ImageSize = new Size(1, 44) };
+    private readonly ImageList _instRowImages = new() { ImageSize = new Size(1, 36) };
+    private readonly WrapLabel _obTitle = new();
+    private readonly WrapLabel _obDesc = new();
+    private readonly WrapLabel _obSafety = new();
+    private readonly WrapLabel _obT1 = new();
+    private readonly WrapLabel _obD1 = new();
+    private readonly WrapLabel _obT2 = new();
+    private readonly WrapLabel _obD2 = new();
+    private readonly WrapLabel _obT3 = new();
+    private readonly WrapLabel _obD3 = new();
+    private readonly Badge _obClientBadge = new() { Kind = BadgeKind.Neutral };
+    private readonly Badge _obAccountBadge = new() { Kind = BadgeKind.Neutral };
+    private readonly Badge _obLaunchBadge = new() { Kind = BadgeKind.Neutral };
+    private readonly Button _obChoose = Ui.Button("Choose folder...", height: 30);
+    private readonly Button _obAdd = Ui.Button("Add account", primary: true, height: 30);
+    private readonly Button _obLaunch = Ui.Button("Launch", height: 30);
+    private readonly Button _obHelp = Ui.Button("How to get my cookie", height: 32);
+    private readonly Button _obGuide = Ui.Button("Open Guide & safety", ghost: true, height: 32);
+    private readonly Button _obSkip = Ui.Button("Skip for now", ghost: true, height: 32);
 
     // tray / automation
     private readonly NotifyIcon _tray = new();
@@ -126,7 +167,7 @@ public sealed class MainForm : Form
             RefreshInstances();
             _uiTimer.Start();
             RegisterHotkeys();
-            ShowOnboardingOnce();
+            UpdateOnboarding();
         };
 
         Resize += (_, _) =>
@@ -184,111 +225,394 @@ public sealed class MainForm : Form
 
     private void BuildUi()
     {
-        Text = "GLua Multi — Instance Manager";
+        Text = "GLua Multi";
         Branding.Apply(this);
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(1100, 680);
         Size = new Size(1360, 860);
-        Font = new Font("Segoe UI", 9.5f);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96f, 96f);
         KeyPreview = true;
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        _acctRowImages.Images.Add(new Bitmap(1, 44));
+        _instRowImages.Images.Add(new Bitmap(1, 36));
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 4,
+            Tag = Roles.Window,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 72f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 60f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46f));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 30f));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28f));
 
         root.Controls.Add(BuildHeader(), 0, 0);
-
-        _split.Dock = DockStyle.Fill;
-        _split.Orientation = Orientation.Horizontal;
-        _split.Size = new Size(1200, 600);
-        _split.FixedPanel = FixedPanel.Panel1;
-        _split.SplitterWidth = 6;
-        _split.Panel1MinSize = 180;
-        _split.Panel2MinSize = 240;
-        BuildAccountsPanel(_split.Panel1);
-        BuildInstancesPanel(_split.Panel2);
-        root.Controls.Add(_split, 0, 1);
-
-        root.Controls.Add(BuildStatusBar(), 0, 2);
+        root.Controls.Add(BuildActionBar(), 0, 1);
+        BuildBody();
+        root.Controls.Add(_bodyHost, 0, 2);
+        root.Controls.Add(BuildStatusBar(), 0, 3);
         Controls.Add(root);
 
         Shown += (_, _) =>
         {
-            try { _split.SplitterDistance = 320; } catch { /* window too small */ }
             if (_settings.StartMinimized) WindowState = FormWindowState.Minimized;
         };
     }
 
+    private void BuildBody()
+    {
+        var cards = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        cards.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        cards.RowStyles.Add(new RowStyle(SizeType.Percent, 44f));
+        cards.RowStyles.Add(new RowStyle(SizeType.Percent, 56f));
+
+        var accountsCard = BuildAccountsCard();
+        accountsCard.Margin = new Padding(0, 0, 0, 10);
+        var instancesCard = BuildInstancesCard();
+        instancesCard.Margin = Padding.Empty;
+        cards.Controls.Add(accountsCard, 0, 0);
+        cards.Controls.Add(instancesCard, 0, 1);
+        _mainHost.Controls.Add(cards);
+
+        _onboardHost = BuildOnboarding();
+        _onboardHost.Visible = false;
+        _bodyHost.Controls.Add(_mainHost);
+        _bodyHost.Controls.Add(_onboardHost);
+    }
+
     private Control BuildHeader()
     {
-        var header = new Panel { Dock = DockStyle.Fill, Tag = Roles.Header };
+        var header = new Panel { Dock = DockStyle.Fill, Tag = Roles.Header, Padding = new Padding(18, 8, 18, 8) };
 
         var grid = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 2,
+            RowCount = 1,
             Tag = Roles.Transparent,
             Margin = Padding.Empty,
+            Padding = Padding.Empty,
         };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 32f));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-        _lblTitle.Text = "GLua Multi";
-        _lblTitle.Font = new Font("Segoe UI Semibold", 14.5f, FontStyle.Bold);
-        _lblTitle.Tag = Roles.OnHeader;
+        // brand mark
+        var brand = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 1,
+            Tag = Roles.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        brand.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        brand.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        brand.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        var logo = Branding.CreateLogo(38);
+        var pic = new PictureBox
+        {
+            Image = logo,
+            Size = new Size(38, 38),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.Transparent,
+            Tag = Roles.Transparent,
+            Anchor = AnchorStyles.Left,
+            Margin = new Padding(0, 0, 10, 0),
+        };
+        pic.Disposed += (_, _) => logo?.Dispose();
+
+        _lblTitle.Text = Branding.AppName;
         _lblTitle.AutoSize = true;
-        _lblTitle.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
-        _lblTitle.Margin = new Padding(18, 10, 0, 0);
+        _lblTitle.Font = Theme.UI(14f, bold: true);
+        _lblTitle.Tag = Roles.OnHeader;
+        _lblTitle.Margin = new Padding(0, 0, 0, 1);
+        _lblTitle.TextAlign = ContentAlignment.MiddleLeft;
 
-        _lblSubtitle.AutoEllipsis = true;
-        _lblSubtitle.Dock = DockStyle.Fill;
-        _lblSubtitle.TextAlign = ContentAlignment.MiddleLeft;
-        _lblSubtitle.Padding = new Padding(20, 0, 8, 8);
+        _lblSubtitle.AutoSize = true;
+        _lblSubtitle.Font = Theme.UI(8.5f);
         _lblSubtitle.Tag = Roles.OnHeaderMuted;
+        _lblSubtitle.Margin = Padding.Empty;
+        _lblSubtitle.TextAlign = ContentAlignment.MiddleLeft;
 
-        var actions = new FlowLayoutPanel
+        var brandText = new TableLayoutPanel
         {
             AutoSize = true,
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 2,
             Tag = Roles.Transparent,
-            Margin = new Padding(0, 18, 14, 0),
-            Anchor = AnchorStyles.Top | AnchorStyles.Right,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            Anchor = AnchorStyles.Left,
         };
+        brandText.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        brandText.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        brandText.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        brandText.Controls.Add(_lblTitle, 0, 0);
+        brandText.Controls.Add(_lblSubtitle, 0, 1);
 
-        Configure(_btnSettings, "Settings", 96, (_, _) => OpenSettings(), accent: true);
-        Configure(_btnBoost, "Boost ▾", 88, (_, _) => ShowBoostMenu(), accent: true);
-        Configure(_btnTools, "Tools ▾", 92, (_, _) => ShowToolsMenu());
-        Configure(_btnPlayHub, "Play Hub", 92, (_, _) => OpenPlayHub(), accent: true);
-        Configure(_btnTheme, "Theme: Dark", 112, (_, _) => ToggleTheme());
-        Configure(_btnBrowse, "Change folder…", 128, (_, _) => BrowseClientFolder());
+        brand.Controls.Add(pic, 0, 0);
+        brand.Controls.Add(brandText, 1, 0);
 
-        foreach (var b in new[] { _btnSettings, _btnBoost, _btnTools, _btnPlayHub, _btnTheme, _btnBrowse })
+        // header actions: folder chip, theme toggle, settings
+        var actions = new TableLayoutPanel
         {
-            b.Margin = new Padding(6, 0, 0, 0);
-            b.UseVisualStyleBackColor = false;
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 3,
+            RowCount = 1,
+            Tag = Roles.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            Anchor = AnchorStyles.Right,
+        };
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));
+
+        _clientChip.Dock = DockStyle.None;
+        _clientChip.Size = new Size(430, 34);
+        _clientChip.CornerRadius = 4;
+        _clientChip.SurfaceRole = Roles.Surface;
+        _clientChip.Padding = new Padding(9, 2, 4, 2);
+        _clientChip.Anchor = AnchorStyles.Left;
+        _clientChip.Margin = Padding.Empty;
+        _clientChip.Cursor = Cursors.Hand;
+
+        var chip = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 4,
+            RowCount = 1,
+            Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        chip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        chip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        chip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        chip.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        chip.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        _lblClientIcon.Tag = Roles.Secondary;
+        _lblClientIcon.Anchor = AnchorStyles.Left;
+        _lblClientIcon.Margin = new Padding(0, 0, 6, 0);
+
+        _lblClientTag.AutoSize = true;
+        _lblClientTag.Font = Theme.UI(8f, semibold: true);
+        _lblClientTag.Tag = Roles.Secondary;
+        _lblClientTag.Anchor = AnchorStyles.Left;
+        _lblClientTag.Margin = new Padding(0, 0, 8, 0);
+
+        _lblClientPath.AutoSize = false;
+        _lblClientPath.Dock = DockStyle.Fill;
+        _lblClientPath.AutoEllipsis = true;
+        _lblClientPath.Font = Theme.Mono(8f);
+        _lblClientPath.Tag = Roles.Secondary;
+        _lblClientPath.TextAlign = ContentAlignment.MiddleLeft;
+        _lblClientPath.Margin = new Padding(0, 0, 6, 0);
+
+        _btnBrowse.Text = "Change";
+        _btnBrowse.AutoSize = true;
+        _btnBrowse.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        _btnBrowse.MinimumSize = new Size(0, 24);
+        _btnBrowse.Padding = new Padding(8, 0, 8, 0);
+        _btnBrowse.FlatStyle = FlatStyle.Flat;
+        _btnBrowse.UseVisualStyleBackColor = false;
+        _btnBrowse.Cursor = Cursors.Hand;
+        _btnBrowse.Margin = Padding.Empty;
+        _btnBrowse.Anchor = AnchorStyles.Right;
+        _btnBrowse.Tag = Roles.GhostButton;
+        _btnBrowse.Click += (_, _) => BrowseClientFolder();
+
+        chip.Controls.Add(_lblClientIcon, 0, 0);
+        chip.Controls.Add(_lblClientTag, 1, 0);
+        chip.Controls.Add(_lblClientPath, 2, 0);
+        chip.Controls.Add(_btnBrowse, 3, 0);
+        _clientChip.Controls.Add(chip);
+
+        foreach (var clickable in new Control[] { _clientChip, chip, _lblClientIcon, _lblClientTag, _lblClientPath })
+        {
+            clickable.Cursor = Cursors.Hand;
+            clickable.Click += (_, _) => BrowseClientFolder();
         }
-        actions.Controls.AddRange(new Control[] { _btnSettings, _btnBoost, _btnTools, _btnPlayHub, _btnTheme, _btnBrowse });
 
-        grid.Controls.Add(_lblTitle, 0, 0);
-        grid.Controls.Add(_lblSubtitle, 0, 1);
+        _btnTheme.Text = IconGlyph.Moon;
+        _btnTheme.AutoSize = false;
+        _btnTheme.Size = new Size(32, 32);
+        _btnTheme.MinimumSize = new Size(32, 32);
+        _btnTheme.FlatStyle = FlatStyle.Flat;
+        _btnTheme.Font = Theme.IconFont(10.5f);
+        _btnTheme.Tag = Roles.IconButton;
+        _btnTheme.Cursor = Cursors.Hand;
+        _btnTheme.UseVisualStyleBackColor = false;
+        _btnTheme.Margin = new Padding(10, 0, 0, 0);
+        _btnTheme.Anchor = AnchorStyles.Left;
+        _btnTheme.Click += (_, _) => ToggleTheme();
+
+        _btnSettings.Margin = new Padding(6, 0, 0, 0);
+        _btnSettings.Anchor = AnchorStyles.Left;
+        _btnSettings.Click += (_, _) => OpenSettings();
+
+        actions.Controls.Add(_clientChip, 0, 0);
+        actions.Controls.Add(_btnTheme, 1, 0);
+        actions.Controls.Add(_btnSettings, 2, 0);
+
+        grid.Controls.Add(brand, 0, 0);
         grid.Controls.Add(actions, 1, 0);
-        grid.SetRowSpan(actions, 2);
-
         header.Controls.Add(grid);
         return header;
     }
 
-    private void BuildAccountsPanel(Control host)
+    private Control BuildActionBar()
     {
-        var wrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 8, 14, 6) };
+        var bar = new Panel { Dock = DockStyle.Fill, Tag = Roles.Window, Padding = new Padding(18, 2, 18, 8) };
+
+        var grid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            Tag = Roles.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        var left = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            FlowDirection = FlowDirection.LeftToRight,
+            Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            Anchor = AnchorStyles.Left,
+        };
+
+        _btnPlayHub.Margin = Padding.Empty;
+        _btnPlayHub.Click += (_, _) => OpenPlayHub();
+        _btnBoost.Margin = new Padding(6, 0, 0, 0);
+        _btnBoost.Click += (_, _) => ShowBoostMenu();
+        _btnTools.Margin = new Padding(6, 0, 0, 0);
+        _btnTools.Click += (_, _) => ShowToolsMenu();
+
+        var sep = new Panel { Size = new Size(1, 20), Tag = Roles.Line, Margin = new Padding(12, 6, 8, 0) };
+
+        _btnLaunchAccount.Margin = new Padding(0, 0, 0, 0);
+        _btnLaunchAccount.Click += (_, _) => LaunchSelectedAccount();
+        _btnLaunchAll.Margin = new Padding(6, 0, 0, 0);
+        _btnLaunchAll.Click += (_, _) => _ = LaunchAllAccountsAsync();
+
+        _btnGuide.Anchor = AnchorStyles.Right;
+        _btnGuide.Click += (_, _) =>
+        {
+            using var guide = new GuideDialog();
+            guide.ShowDialog(this);
+        };
+
+        left.Controls.Add(_btnPlayHub);
+        left.Controls.Add(_btnBoost);
+        left.Controls.Add(_btnTools);
+        left.Controls.Add(sep);
+        left.Controls.Add(_btnLaunchAccount);
+        left.Controls.Add(_btnLaunchAll);
+
+        grid.Controls.Add(left, 0, 0);
+        grid.Controls.Add(_btnGuide, 2, 0);
+        bar.Controls.Add(grid);
+        return bar;
+    }
+
+    private static Control BuildCardHeader(Label title, Badge badge, params Control[] tools)
+    {
+        title.AutoSize = true;
+        title.UseMnemonic = false;
+        title.Font = Theme.UI(11f, semibold: true);
+        title.Tag = Roles.Title;
+        title.Anchor = AnchorStyles.Left;
+        title.Margin = Padding.Empty;
+
+        badge.Anchor = AnchorStyles.Left;
+        badge.Margin = new Padding(8, 0, 0, 0);
+
+        var host = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 36,
+            ColumnCount = 4,
+            RowCount = 1,
+            Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        host.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        host.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        host.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        host.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        host.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        var bar = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            FlowDirection = FlowDirection.LeftToRight,
+            Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Anchor = AnchorStyles.Right,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        bool first = true;
+        foreach (var tool in tools)
+        {
+            tool.Margin = new Padding(first ? 0 : 6, 0, 0, 0);
+            first = false;
+            bar.Controls.Add(tool);
+        }
+
+        host.Controls.Add(title, 0, 0);
+        host.Controls.Add(badge, 1, 0);
+        host.Controls.Add(bar, 3, 0);
+        return host;
+    }
+
+    private CardBox BuildAccountsCard()
+    {
+        var card = new CardBox
+        {
+            Dock = DockStyle.Fill,
+            SurfaceRole = Roles.Surface,
+            CornerRadius = 5,
+            Padding = new Padding(12, 10, 12, 10),
+        };
 
         _lvAccounts.Dock = DockStyle.Fill;
         _lvAccounts.View = View.Details;
@@ -296,16 +620,20 @@ public sealed class MainForm : Form
         _lvAccounts.HideSelection = false;
         _lvAccounts.GridLines = false;
         _lvAccounts.MultiSelect = false;
-        _lvAccounts.Columns.Add("Account", 160);
-        _lvAccounts.Columns.Add("User ID", 82);
-        _lvAccounts.Columns.Add("Squad", 90);
-        _lvAccounts.Columns.Add("Tag", 80);
-        _lvAccounts.Columns.Add("Default place", 100);
-        _lvAccounts.Columns.Add("Private", 62);
-        _lvAccounts.Columns.Add("Cookie status", 200);
-        _lvAccounts.Columns.Add("Last checked", 120);
-        _lvAccounts.Columns.Add("Last used", 120);
-        _lvAccounts.Columns.Add("Note", 170);
+        _lvAccounts.OwnerDraw = true;
+        _lvAccounts.SmallImageList = _acctRowImages;
+        _lvAccounts.ShowItemToolTips = true;
+        _lvAccounts.Columns.Add("Account", 240);
+        _lvAccounts.Columns.Add("Squad", 95);
+        _lvAccounts.Columns.Add("Tag", 95);
+        _lvAccounts.Columns.Add("Default place", 130);
+        _lvAccounts.Columns.Add("Cookie", 120);
+        _lvAccounts.Columns.Add("Last checked", 145);
+        _lvAccounts.Columns.Add("Last used", 140);
+        _lvAccounts.DrawColumnHeader += DrawListHeader;
+        _lvAccounts.DrawItem += DrawListRow;
+        _lvAccounts.DrawSubItem += DrawAccountSubItem;
+        _lvAccounts.Resize += (_, _) => FitLastColumn(_lvAccounts, 6, 120);
         _lvAccounts.DoubleClick += (_, _) => LaunchSelectedAccount();
 
         var accountMenu = new ContextMenuStrip();
@@ -322,47 +650,42 @@ public sealed class MainForm : Form
             if (hit.Item != null) hit.Item.Selected = true;
         };
 
-        _lblAccountsHead.Dock = DockStyle.Top;
-        _lblAccountsHead.Height = 28;
-        _lblAccountsHead.Text = "Accounts";
-        _lblAccountsHead.Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
-        _lblAccountsHead.Tag = Roles.Title;
-        _lblAccountsHead.TextAlign = ContentAlignment.MiddleLeft;
+        _btnAddAccount.Click += (_, _) => AddAccount();
+        _btnImportCookies.Click += async (_, _) => await ImportCookiesAsync();
+        _btnCheckAccount.Click += async (_, _) => await RecheckSelectedAccountAsync();
+        _btnEditAccount.Click += (_, _) => EditSelectedAccount();
+        _btnRemoveAccount.Click += (_, _) => RemoveSelectedAccount();
+        _btnRefreshAll.Click += async (_, _) => await RefreshAllAsync();
+        _btnCleanExpired.Click += (_, _) => CleanExpired();
 
-        Configure(_btnAddAccount, "+ Add account", 110, (_, _) => AddAccount(), accent: true);
-        Configure(_btnEditAccount, "Edit", 60, (_, _) => EditSelectedAccount());
-        Configure(_btnRemoveAccount, "Remove", 76, (_, _) => RemoveSelectedAccount());
-        Configure(_btnCheckAccount, "Check cookie", 108, async (_, _) => await RecheckSelectedAccountAsync());
-        Configure(_btnRefreshAll, "Refresh all", 96, async (_, _) => await RefreshAllAsync());
-        Configure(_btnCleanExpired, "Clean expired", 108, (_, _) => CleanExpired());
-        Configure(_btnImportCookies, "Import cookies…", 126, async (_, _) => await ImportCookiesAsync());
-        Configure(_btnLaunchAccount, "Launch", 80, (_, _) => LaunchSelectedAccount());
-        Configure(_btnLaunchAll, "Launch all", 92, (_, _) => _ = LaunchAllAccountsAsync());
-        Configure(_btnLaunchManual, "Launch manual client", 150, (_, _) => _ = LaunchCoreAsync(null, null, null));
+        _lblAccountsNote.AutoSize = false;
+        _lblAccountsNote.UseMnemonic = false;
+        _lblAccountsNote.Font = Theme.UI(8.5f);
+        _lblAccountsNote.Tag = Roles.Muted;
+        _lblAccountsNote.Padding = new Padding(0, 6, 0, 0);
 
-        var bar = new Panel { Dock = DockStyle.Bottom, Height = 76 };
-        var row1 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, WrapContents = false, Padding = new Padding(0, 4, 0, 0) };
-        var row2 = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, WrapContents = false, Padding = new Padding(0, 2, 0, 0) };
-        row1.Controls.AddRange(new Control[]
-        {
-            _btnAddAccount, _btnEditAccount, _btnRemoveAccount, _btnCheckAccount, _btnRefreshAll, _btnCleanExpired,
-        });
-        row2.Controls.AddRange(new Control[]
-        {
-            _btnImportCookies, _btnLaunchAccount, _btnLaunchAll, _btnLaunchManual,
-        });
-        bar.Controls.Add(row1);
-        bar.Controls.Add(row2);
+        var footer = Ui.Row(8);
+        footer.Dock = DockStyle.Bottom;
+        footer.Add(_lblAccountsNote, 1f);
+        footer.AddAuto(_btnRefreshAll);
+        footer.AddAuto(_btnCleanExpired);
 
-        wrap.Controls.Add(_lvAccounts);
-        wrap.Controls.Add(bar);
-        wrap.Controls.Add(_lblAccountsHead);
-        host.Controls.Add(wrap);
+        card.Controls.Add(_lvAccounts);
+        card.Controls.Add(BuildCardHeader(_lblAccountsHead, _badgeAccounts,
+            _btnAddAccount, _btnImportCookies, _btnCheckAccount, _btnEditAccount, _btnRemoveAccount));
+        card.Controls.Add(footer);
+        return card;
     }
 
-    private void BuildInstancesPanel(Control host)
+    private CardBox BuildInstancesCard()
     {
-        var wrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 8, 14, 6) };
+        var card = new CardBox
+        {
+            Dock = DockStyle.Fill,
+            SurfaceRole = Roles.Surface,
+            CornerRadius = 5,
+            Padding = new Padding(12, 10, 12, 10),
+        };
 
         _lvInstances.Dock = DockStyle.Fill;
         _lvInstances.View = View.Details;
@@ -370,15 +693,21 @@ public sealed class MainForm : Form
         _lvInstances.HideSelection = false;
         _lvInstances.GridLines = false;
         _lvInstances.MultiSelect = false;
-        _lvInstances.Columns.Add("Slot", 48);
-        _lvInstances.Columns.Add("Account", 120);
-        _lvInstances.Columns.Add("Place", 90);
-        _lvInstances.Columns.Add("PID", 66);
-        _lvInstances.Columns.Add("Status", 112);
-        _lvInstances.Columns.Add("Uptime", 72);
-        _lvInstances.Columns.Add("Rejoins", 62);
-        _lvInstances.Columns.Add("Window title", 190);
-        _lvInstances.Columns.Add("Note", 320);
+        _lvInstances.OwnerDraw = true;
+        _lvInstances.SmallImageList = _instRowImages;
+        _lvInstances.ShowItemToolTips = true;
+        _lvInstances.Columns.Add("Slot", 60);
+        _lvInstances.Columns.Add("Account", 190);
+        _lvInstances.Columns.Add("Place", 130);
+        _lvInstances.Columns.Add("PID", 90);
+        _lvInstances.Columns.Add("Status", 130);
+        _lvInstances.Columns.Add("Uptime", 100);
+        _lvInstances.Columns.Add("Rejoins", 90);
+        _lvInstances.Columns.Add("Window", 140);
+        _lvInstances.DrawColumnHeader += DrawListHeader;
+        _lvInstances.DrawItem += DrawListRow;
+        _lvInstances.DrawSubItem += DrawInstanceSubItem;
+        _lvInstances.Resize += (_, _) => FitLastColumn(_lvInstances, 7, 120);
         _lvInstances.DoubleClick += (_, _) => FocusSelectedInstance();
 
         var instMenu = new ContextMenuStrip();
@@ -408,111 +737,296 @@ public sealed class MainForm : Form
             if (hit.Item != null) hit.Item.Selected = true;
         };
 
-        _lblInstancesHead.Dock = DockStyle.Top;
-        _lblInstancesHead.Height = 28;
-        _lblInstancesHead.Text = "Running instances";
-        _lblInstancesHead.Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
-        _lblInstancesHead.Tag = Roles.Title;
-        _lblInstancesHead.TextAlign = ContentAlignment.MiddleLeft;
+        _btnArrange.Click += (_, _) => ShowArrangeMenu();
+        _btnMultiView.Click += (_, _) => OpenMultiView();
+        _btnKillAll.Click += (_, _) => KillAllConfirmed();
 
-        Configure(_btnArrange, "Arrange ▾", 104, (_, _) => ShowArrangeMenu());
-        _btnArrange.FlatStyle = FlatStyle.Flat;
-        Configure(_btnMultiView, "Multi-View", 92, (_, _) => OpenMultiView());
-        Configure(_btnFocus, "Focus", 66, (_, _) => FocusSelectedInstance());
-        Configure(_btnRejoin, "Rejoin now", 96, (_, _) => RejoinSelectedInstance());
-        Configure(_btnKill, "Kill", 58, (_, _) => KillSelectedInstance());
-        Configure(_btnKillAll, "Kill all", 76, (_, _) => KillAllConfirmed());
+        var arrangeMenu = new ContextMenuStrip();
+        _btnArrange.ContextMenuStrip = arrangeMenu;
+        arrangeMenu.Items.Add("Auto: fit screen", null, (_, _) => SetLayoutPreset("Auto", 0, 0));
+        arrangeMenu.Items.Add(new ToolStripSeparator());
+        arrangeMenu.Items.Add("Grid: 2 columns", null, (_, _) => SetLayoutPreset("Grid", 2, 0));
+        arrangeMenu.Items.Add("Grid: 3 columns", null, (_, _) => SetLayoutPreset("Grid", 3, 0));
+        arrangeMenu.Items.Add("Grid: 2 × 2", null, (_, _) => SetLayoutPreset("Grid", 2, 2));
+        arrangeMenu.Items.Add("Grid: 3 × 3", null, (_, _) => SetLayoutPreset("Grid", 3, 3));
+        arrangeMenu.Items.Add("Cascade", null, (_, _) => SetLayoutPreset("Cascade", 0, 0));
+        arrangeMenu.Items.Add(new ToolStripSeparator());
+        arrangeMenu.Items.Add("Save current positions", null, (_, _) => SaveCurrentPositions());
+        arrangeMenu.Items.Add("Apply saved layout", null, (_, _) => ApplySavedPositions());
 
-        var menu = new ContextMenuStrip();
-        _btnArrange.ContextMenuStrip = menu;
-        menu.Items.Add("Auto — fit screen", null, (_, _) => SetLayoutPreset("Auto", 0, 0));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Grid — 2 columns", null, (_, _) => SetLayoutPreset("Grid", 2, 0));
-        menu.Items.Add("Grid — 3 columns", null, (_, _) => SetLayoutPreset("Grid", 3, 0));
-        menu.Items.Add("Grid — 2 × 2", null, (_, _) => SetLayoutPreset("Grid", 2, 2));
-        menu.Items.Add("Grid — 3 × 3", null, (_, _) => SetLayoutPreset("Grid", 3, 3));
-        menu.Items.Add("Cascade", null, (_, _) => SetLayoutPreset("Cascade", 0, 0));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Save current positions", null, (_, _) => SaveCurrentPositions());
-        menu.Items.Add("Apply saved layout", null, (_, _) => ApplySavedPositions());
-
-        _chkAutoRejoin.Text = "Auto-rejoin on disconnect";
         _chkAutoRejoin.AutoSize = true;
-        _chkAutoRejoin.Margin = new Padding(14, 6, 6, 0);
-        _chkRename.Text = "Rename window titles";
+        _chkAutoRejoin.UseMnemonic = false;
+        _chkAutoRejoin.Font = Theme.UI(8.5f);
+        _chkAutoRejoin.Padding = new Padding(0, 5, 0, 0);
         _chkRename.AutoSize = true;
-        _chkRename.Margin = new Padding(6, 6, 6, 0);
+        _chkRename.UseMnemonic = false;
+        _chkRename.Font = Theme.UI(8.5f);
+        _chkRename.Padding = new Padding(0, 5, 0, 0);
 
-        var bar = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Bottom,
-            Height = 42,
-            WrapContents = false,
-            FlowDirection = FlowDirection.LeftToRight,
-            Padding = new Padding(0, 6, 0, 0),
-        };
-        bar.Controls.AddRange(new Control[]
-        {
-            _btnArrange, _btnMultiView, _btnFocus, _btnRejoin, _btnKill, _btnKillAll, _chkAutoRejoin, _chkRename,
-        });
+        _btnFocus.Click += (_, _) => FocusSelectedInstance();
+        _btnRejoin.Click += (_, _) => RejoinSelectedInstance();
+        _btnTrim.Click += (_, _) => TrimSelected();
+        _btnScreensOff.Click += (_, _) => TurnOffAllScreens(true);
+        _btnScreensOn.Click += (_, _) => TurnOffAllScreens(false);
+        _btnKill.Click += (_, _) => KillSelectedInstance();
 
-        wrap.Controls.Add(_lvInstances);
-        wrap.Controls.Add(bar);
-        wrap.Controls.Add(_lblInstancesHead);
-        host.Controls.Add(wrap);
+        var footer = Ui.Row(8);
+        footer.Dock = DockStyle.Bottom;
+        footer.AddAuto(_btnFocus);
+        footer.AddAuto(_btnRejoin);
+        footer.AddAuto(_btnTrim);
+        footer.AddAuto(_btnScreensOff);
+        footer.AddAuto(_btnScreensOn);
+        footer.AddAuto(_chkAutoRejoin);
+        footer.AddAuto(_chkRename);
+        footer.Add(new Panel { Tag = Roles.Transparent, BackColor = Color.Transparent, Height = 1 }, 1f);
+        footer.AddAuto(_btnKill);
+
+        card.Controls.Add(_lvInstances);
+        card.Controls.Add(BuildCardHeader(_lblInstancesHead, _badgeInstances,
+            _btnArrange, _btnMultiView, _btnKillAll));
+        card.Controls.Add(footer);
+        return card;
     }
 
     private Control BuildStatusBar()
     {
-        var bar = new Panel { Dock = DockStyle.Fill, Tag = Roles.Header };
-
+        var bar = new Panel { Dock = DockStyle.Fill, Tag = Roles.StatusBar };
         var grid = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
+            ColumnCount = 5,
             RowCount = 1,
             Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = new Padding(18, 0, 18, 0),
         };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
         _lblStatus.Dock = DockStyle.Fill;
-        _lblStatus.TextAlign = ContentAlignment.MiddleLeft;
-        _lblStatus.Padding = new Padding(14, 0, 0, 0);
+        _lblStatus.AutoSize = false;
+        _lblStatus.UseMnemonic = false;
         _lblStatus.AutoEllipsis = true;
-        _lblStatus.Text = "Ready.";
+        _lblStatus.TextAlign = ContentAlignment.MiddleLeft;
+        _lblStatus.Font = Theme.Mono(8.25f, semibold: true);
         _lblStatus.Tag = Roles.OnHeader;
+        _lblStatus.Margin = Padding.Empty;
 
-        _lblLock.AutoSize = true;
-        _lblLock.Anchor = AnchorStyles.Right;
-        _lblLock.Margin = new Padding(0, 0, 16, 0);
-        _lblLock.Tag = Roles.OnHeaderMuted;
-        _lblLock.Text = "Singleton event: –";
-
-        _lblCount.AutoSize = true;
-        _lblCount.Anchor = AnchorStyles.Right;
-        _lblCount.Margin = new Padding(0, 0, 14, 0);
-        _lblCount.Tag = Roles.OnHeaderMuted;
-        _lblCount.Text = "Instances: 0";
+        ConfigureStatusLabel(_lblCount, 12);
+        ConfigureStatusLabel(_lblBoost, 16);
+        ConfigureStatusLabel(_lblLock, 16);
+        ConfigureStatusLabel(_lblVersion, 16);
 
         grid.Controls.Add(_lblStatus, 0, 0);
-        grid.Controls.Add(_lblLock, 1, 0);
-        grid.Controls.Add(_lblCount, 2, 0);
+        grid.Controls.Add(_lblCount, 1, 0);
+        grid.Controls.Add(_lblBoost, 2, 0);
+        grid.Controls.Add(_lblLock, 3, 0);
+        grid.Controls.Add(_lblVersion, 4, 0);
         bar.Controls.Add(grid);
         return bar;
     }
 
-    private static void Configure(Button button, string text, int minWidth, EventHandler onClick, bool accent = false)
+    private static void ConfigureStatusLabel(Label label, int leftMargin)
     {
-        button.Text = text;
-        button.AutoSize = true;
-        button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        button.MinimumSize = new Size(minWidth, 28);
-        button.Margin = new Padding(0, 0, 6, 0);
-        button.Padding = new Padding(4, 0, 4, 0);
-        button.Tag = accent ? Roles.AccentButton : null;
-        button.Click += onClick;
+        label.AutoSize = true;
+        label.UseMnemonic = false;
+        label.Font = Theme.Mono(8f);
+        label.Tag = Roles.OnHeaderMuted;
+        label.Anchor = AnchorStyles.Right;
+        label.Margin = new Padding(leftMargin, 0, 0, 0);
+    }
+
+    // ------------------------------------------------------------------ onboarding
+
+    private Control BuildOnboarding()
+    {
+        var host = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            Tag = Roles.Window,
+            BackColor = Theme.Current.Window,
+        };
+
+        _onboardContent = Ui.Stack(18);
+        _onboardContent.Dock = DockStyle.Top;
+        _onboardContent.Width = 960;
+        _onboardContent.Padding = Padding.Empty;
+
+        // hero
+        var hero = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 3,
+            Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        hero.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        hero.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        hero.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        hero.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var logo = Branding.CreateLogo(58);
+        var pic = new PictureBox
+        {
+            Image = logo,
+            Size = new Size(58, 58),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.Transparent,
+            Tag = Roles.Transparent,
+            Anchor = AnchorStyles.None,
+            Margin = new Padding(0, 0, 0, 8),
+        };
+        pic.Disposed += (_, _) => logo?.Dispose();
+
+        _obTitle.AutoSize = true;
+        _obTitle.MaximumSize = new Size(760, 0);
+        _obTitle.TextAlign = ContentAlignment.MiddleCenter;
+        _obTitle.Font = Theme.UI(17f, bold: true);
+        _obTitle.Tag = Roles.Title;
+        _obTitle.Anchor = AnchorStyles.None;
+        _obTitle.Margin = new Padding(0, 0, 0, 6);
+
+        _obDesc.AutoSize = true;
+        _obDesc.MaximumSize = new Size(700, 0);
+        _obDesc.TextAlign = ContentAlignment.MiddleCenter;
+        _obDesc.Font = Theme.UI(9.5f);
+        _obDesc.Tag = Roles.Secondary;
+        _obDesc.Anchor = AnchorStyles.None;
+        _obDesc.Margin = Padding.Empty;
+
+        hero.Controls.Add(pic, 0, 0);
+        hero.Controls.Add(_obTitle, 0, 1);
+        hero.Controls.Add(_obDesc, 0, 2);
+        _onboardContent.Controls.Add(hero);
+
+        // step cards
+        _obT1.Tag = Roles.Title;
+        _obT1.Font = Theme.UI(10f, semibold: true);
+        _obT2.Tag = Roles.Title;
+        _obT2.Font = Theme.UI(10f, semibold: true);
+        _obT3.Tag = Roles.Title;
+        _obT3.Font = Theme.UI(10f, semibold: true);
+        foreach (var d in new[] { _obD1, _obD2, _obD3 })
+        {
+            d.Tag = Roles.Secondary;
+            d.Font = Theme.UI(8.75f);
+        }
+
+        _obChoose.Click += (_, _) => BrowseClientFolder();
+        _obAdd.Click += (_, _) => AddAccount();
+        _obLaunch.Click += (_, _) =>
+        {
+            var first = _accounts.OrderBy(a => a.Username, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+            if (first != null) _ = LaunchAccountFlowAsync(first);
+        };
+        _obHelp.Click += (_, _) => AddAccount();
+        _obGuide.Click += (_, _) =>
+        {
+            using var guide = new GuideDialog();
+            guide.ShowDialog(this);
+        };
+        _obSkip.Click += (_, _) =>
+        {
+            MarkOnboardingDone();
+            UpdateOnboarding();
+            SetStatus("Onboarding skipped. Add an account any time from the Accounts card.");
+        };
+
+        var steps = Ui.Row(12);
+        steps.Add(BuildOnboardStep(1, _obT1, _obD1, _obClientBadge, _obChoose), 1f);
+        steps.Add(BuildOnboardStep(2, _obT2, _obD2, _obAccountBadge, _obAdd), 1f);
+        steps.Add(BuildOnboardStep(3, _obT3, _obD3, _obLaunchBadge, _obLaunch), 1f);
+        _onboardContent.Controls.Add(steps);
+
+        // footer actions
+        _obHelp.Margin = new Padding(0, 0, 8, 0);
+        _obGuide.Margin = new Padding(0, 0, 8, 0);
+        var footFlow = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            FlowDirection = FlowDirection.LeftToRight,
+            Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            Anchor = AnchorStyles.None,
+        };
+        footFlow.Controls.Add(_obHelp);
+        footFlow.Controls.Add(_obGuide);
+        footFlow.Controls.Add(_obSkip);
+
+        var footHost = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 1,
+            Tag = Roles.Transparent,
+            BackColor = Color.Transparent,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+        };
+        footHost.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        footHost.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        footHost.Controls.Add(footFlow, 0, 0);
+        _onboardContent.Controls.Add(footHost);
+
+        _obSafety.AutoSize = true;
+        _obSafety.MaximumSize = new Size(820, 0);
+        _obSafety.TextAlign = ContentAlignment.MiddleCenter;
+        _obSafety.Font = Theme.UI(8.5f);
+        _obSafety.Tag = Roles.Muted;
+        _obSafety.Anchor = AnchorStyles.None;
+        _obSafety.Margin = Padding.Empty;
+        _onboardContent.Controls.Add(_obSafety);
+
+        host.Controls.Add(_onboardContent);
+        host.Resize += (_, _) => CenterOnboarding();
+        _onboardContent.SizeChanged += (_, _) => CenterOnboarding();
+        return host;
+    }
+
+    private static CardPanel BuildOnboardStep(int number, WrapLabel title, WrapLabel desc, Badge badge, Button action)
+    {
+        var card = Ui.Card(8);
+        card.Dock = DockStyle.None;
+        card.CornerRadius = 5;
+        card.Margin = Padding.Empty;
+
+        var head = Ui.Row(8);
+        head.AddFixed(new StepNumber { Number = number }, 24);
+        head.Add(title, 1f);
+        card.Content.Controls.Add(head);
+        card.Content.Controls.Add(desc);
+        card.Content.Controls.Add(badge);
+        action.Margin = new Padding(0, 2, 0, 0);
+        card.Content.Controls.Add(action);
+        return card;
+    }
+
+    private void CenterOnboarding()
+    {
+        if (_onboardHost == null || _onboardContent == null) return;
+        int w = _onboardHost.ClientSize.Width;
+        int side = w > 1000 ? Math.Max(16, (w - 960) / 2) : 16;
+        int top = Math.Max(16, (_onboardHost.ClientSize.Height - _onboardContent.Height) / 2);
+        var pad = new Padding(side, top, side, 16);
+        if (_onboardHost.Padding != pad) _onboardHost.Padding = pad;
     }
 
     // ------------------------------------------------------------------ tray
@@ -594,7 +1108,7 @@ public sealed class MainForm : Form
         {
             _tapTimer.Interval = Math.Clamp(_settings.AutoTapIntervalMs, 10, 60_000);
             _tapTimer.Start();
-            SetStatus($"Auto Tap ON — {_settings.AutoTapButton.ToLowerInvariant()} click every {_tapTimer.Interval} ms on in-game windows. F6 to stop.");
+            SetStatus($"Auto Tap ON - {_settings.AutoTapButton.ToLowerInvariant()} click every {_tapTimer.Interval} ms on in-game windows. F6 to stop.");
         }
         else
         {
@@ -634,7 +1148,7 @@ public sealed class MainForm : Form
         _inputClone ??= new InputClone(CloneTargets);
         _inputClone.Start();
         SetStatus(_inputClone.Active
-            ? "Input Clone ON — keys typed while a Roblox window is focused are posted to the other clients. F8 to stop."
+            ? "Input Clone ON - keys typed while a Roblox window is focused are posted to the other clients. F8 to stop."
             : "Input Clone could not install the keyboard hook.");
     }
 
@@ -699,7 +1213,7 @@ public sealed class MainForm : Form
         var macro = _lastMacro ?? _macros.LastOrDefault();
         if (macro == null)
         {
-            SetStatus("No macro recorded yet — press F9 to record one, or use Tools → Macros.");
+            SetStatus("No macro recorded yet - press F9 to record one, or use Tools → Macros.");
             return;
         }
         _ = PlayMacroAsync(macro);
@@ -755,70 +1269,100 @@ public sealed class MainForm : Form
     private void ApplyTheme()
     {
         Theme.Apply(this);
-        _btnTheme.Text = Theme.Mode == ThemeMode.Dark
-            ? Localizer.T(_settings.Language, "header.theme_dark")
-            : Localizer.T(_settings.Language, "header.theme_light");
+        UpdateThemeButton();
         UpdateClientInfo();
-        _lblStatus.ForeColor = Theme.Current.OnHeader;
-        _lblLock.ForeColor = Theme.Current.OnHeaderMuted;
-        _lblCount.ForeColor = Theme.Current.OnHeaderMuted;
         RefreshAccounts();
         RebuildInstancesList(_manager.Snapshot());
         RefreshLockLabel();
+        UpdateStatusCounts();
+        _lvAccounts.Invalidate();
+        _lvInstances.Invalidate();
+    }
+
+    private void UpdateThemeButton()
+    {
+        var lang = _settings.Language;
+        bool dark = Theme.Mode == ThemeMode.Dark;
+        _btnTheme.Text = dark ? IconGlyph.Moon : IconGlyph.Sun;
+        _btnTheme.Font = Theme.IconFont(10.5f);
+        _tipTheme.SetToolTip(_btnTheme, Localizer.T(lang, dark ? "header.theme_to_light" : "header.theme_to_dark"));
     }
 
     private void ApplyLanguage()
     {
         var lang = _settings.Language;
-        Text = Localizer.T(lang, "app.title");
-        _btnPlayHub.Text = Localizer.T(lang, "header.playhub");
-        _btnBoost.Text = "Boost ▾";
-        _btnTools.Text = Localizer.T(lang, "header.tools");
-        _btnSettings.Text = Localizer.T(lang, "header.settings");
-        _btnTheme.Text = Theme.Mode == ThemeMode.Dark
-            ? Localizer.T(lang, "header.theme_dark")
-            : Localizer.T(lang, "header.theme_light");
-        _btnBrowse.Text = Localizer.T(lang, "header.change_folder");
+        string T(string key) => Localizer.T(lang, key);
 
-        _lblAccountsHead.Text = Localizer.T(lang, "accounts.title");
-        _lblInstancesHead.Text = Localizer.T(lang, "instances.title");
-        _btnAddAccount.Text = Localizer.T(lang, "accounts.add");
-        _btnEditAccount.Text = Localizer.T(lang, "accounts.edit");
-        _btnRemoveAccount.Text = Localizer.T(lang, "accounts.remove");
-        _btnCheckAccount.Text = Localizer.T(lang, "accounts.check");
-        _btnRefreshAll.Text = Localizer.T(lang, "accounts.refresh_all");
-        _btnCleanExpired.Text = Localizer.T(lang, "accounts.clean_expired");
-        _btnImportCookies.Text = Localizer.T(lang, "accounts.import");
-        _btnLaunchAccount.Text = Localizer.T(lang, "accounts.launch");
-        _btnLaunchAll.Text = Localizer.T(lang, "accounts.launch_all");
-        _btnLaunchManual.Text = Localizer.T(lang, "accounts.launch_manual");
+        Text = T("app.title");
+        _lblTitle.Text = Branding.AppName;
+        _lblSubtitle.Text = T("app.tagline");
 
-        _btnArrange.Text = Localizer.T(lang, "instances.arrange");
-        _btnMultiView.Text = Localizer.T(lang, "instances.multiview");
-        _btnFocus.Text = Localizer.T(lang, "instances.focus");
-        _btnRejoin.Text = Localizer.T(lang, "instances.rejoin");
-        _btnKill.Text = Localizer.T(lang, "instances.kill");
-        _btnKillAll.Text = Localizer.T(lang, "instances.kill_all");
-        _chkAutoRejoin.Text = Localizer.T(lang, "instances.auto_rejoin");
-        _chkRename.Text = Localizer.T(lang, "instances.rename");
+        _btnPlayHub.SetText(T("header.playhub"));
+        _btnBoost.SetText(T("header.boost"));
+        _btnTools.SetText(T("header.tools"));
+        _btnGuide.SetText(T("header.guide"));
+        _btnSettings.SetText(T("header.settings"));
+        _btnAddAccount.SetText(T("accounts.add"));
+        _btnArrange.SetText(T("instances.arrange"));
+
+        _btnLaunchAccount.Text = T("accounts.launch");
+        _btnLaunchAll.Text = T("accounts.launch_all");
+        _btnEditAccount.Text = T("accounts.edit");
+        _btnRemoveAccount.Text = T("accounts.remove");
+        _btnCheckAccount.Text = T("accounts.check");
+        _btnImportCookies.Text = T("accounts.import");
+        _btnRefreshAll.Text = T("accounts.refresh_all");
+        _btnCleanExpired.Text = T("accounts.clean_expired");
+
+        _btnMultiView.Text = T("instances.multiview");
+        _btnFocus.Text = T("instances.focus");
+        _btnRejoin.Text = T("instances.rejoin");
+        _btnKill.Text = T("instances.kill");
+        _btnKillAll.Text = T("instances.kill_all");
+        _btnTrim.Text = T("instances.trim");
+        _btnScreensOff.Text = T("instances.screens_off");
+        _btnScreensOn.Text = T("instances.screens_on");
+        _chkAutoRejoin.Text = T("instances.auto_rejoin");
+        _chkRename.Text = T("instances.rename");
+
+        _lblAccountsHead.Text = T("accounts.title");
+        _lblInstancesHead.Text = T("instances.title");
+        _lblAccountsNote.Text = _accounts.Count == 0 ? T("accounts.note_empty") : T("accounts.note");
 
         var accountCols = new[]
         {
-            "col.account", "col.userid", "col.squad", "col.tag", "col.place", "col.private",
-            "col.cookie", "col.checked", "col.used", "col.note",
+            "col.account", "col.squad", "col.tag", "col.place", "col.cookie", "col.checked", "col.used",
         };
         for (int i = 0; i < accountCols.Length && i < _lvAccounts.Columns.Count; i++)
-            _lvAccounts.Columns[i].Text = Localizer.T(lang, accountCols[i]);
+            _lvAccounts.Columns[i].Text = T(accountCols[i]);
 
         var instCols = new[]
         {
             "col.slot", "col.account", "col.place", "col.pid", "col.status", "col.uptime",
-            "col.rejoins", "col.window", "col.note",
+            "col.rejoins", "col.window",
         };
         for (int i = 0; i < instCols.Length && i < _lvInstances.Columns.Count; i++)
-            _lvInstances.Columns[i].Text = Localizer.T(lang, instCols[i]);
+            _lvInstances.Columns[i].Text = T(instCols[i]);
 
+        _obTitle.Text = T("onboarding.title");
+        _obDesc.Text = T("onboarding.desc");
+        _obT1.Text = T("onboarding.step1.title");
+        _obD1.Text = T("onboarding.step1.desc");
+        _obT2.Text = T("onboarding.step2.title");
+        _obD2.Text = T("onboarding.step2.desc");
+        _obT3.Text = T("onboarding.step3.title");
+        _obD3.Text = T("onboarding.step3.desc");
+        _obChoose.Text = T("onboarding.step1.button");
+        _obAdd.Text = T("onboarding.step2.button");
+        _obLaunch.Text = T("onboarding.step3.button");
+        _obHelp.Text = T("onboarding.help_cookie");
+        _obGuide.Text = T("onboarding.open_guide");
+        _obSkip.Text = T("onboarding.skip");
+        _obSafety.Text = T("onboarding.safety");
+
+        UpdateThemeButton();
         UpdateClientInfo();
+        UpdateStatusCounts();
     }
 
     // ------------------------------------------------------------------ client folder
@@ -864,16 +1408,14 @@ public sealed class MainForm : Form
 
     private void UpdateClientInfo()
     {
-        if (_client.IsValid)
-        {
-            _lblSubtitle.Text = $"v{AppInfo.Version}  ·  Client v{_client.ClientVersion}  ·  {_client.Folder}";
-            _lblSubtitle.ForeColor = Theme.Current.Ok;
-        }
-        else
-        {
-            _lblSubtitle.Text = $"v{AppInfo.Version}  ·  Client folder not set — click \"Change folder…\" and pick the folder containing RobloxPlayerBeta.exe";
-            _lblSubtitle.ForeColor = Theme.Current.Error;
-        }
+        var lang = _settings.Language;
+        _lblTitle.Text = Branding.AppName;
+        _lblSubtitle.Text = Localizer.T(lang, "app.tagline");
+        _lblClientTag.Text = Localizer.T(lang, "header.client");
+        _lblClientPath.Text = _client.IsValid ? _client.Folder : Localizer.T(lang, "header.client_unset");
+        _lblClientPath.ForeColor = _client.IsValid ? Theme.Current.Ok : Theme.Current.Error;
+        _btnBrowse.Text = Localizer.T(lang, "header.change");
+        UpdateOnboarding();
     }
 
     private void BrowseClientFolder()
@@ -969,6 +1511,7 @@ public sealed class MainForm : Form
         perf.Click += (_, _) => OpenSettings(6);
         menu.Items.Add(perf);
 
+        Theme.StyleMenu(menu);
         menu.Show(_btnBoost, new Point(0, _btnBoost.Height));
     }
 
@@ -998,17 +1541,59 @@ public sealed class MainForm : Form
 
     // ------------------------------------------------------------------ onboarding / tools
 
-    private void ShowOnboardingOnce()
+    private void MarkOnboardingDone()
     {
         try
         {
-            if (File.Exists(OnboardingMarker)) return;
-            using var guide = new GuideDialog();
-            guide.ShowDialog(this);
             Directory.CreateDirectory(Storage.Dir);
             File.WriteAllText(OnboardingMarker, DateTime.UtcNow.ToString("o"));
         }
+        catch { /* onboarding marker must never block startup */ }
+    }
+
+    private void UpdateOnboarding()
+    {
+        if (_onboardHost == null) return;
+        try
+        {
+            bool folderReady = _client.IsValid;
+            int count = _accounts.Count;
+            bool ready = folderReady && count > 0;
+            bool show = !File.Exists(OnboardingMarker) && !ready;
+            _onboardHost.Visible = show;
+            _mainHost.Visible = !show;
+
+            var lang = _settings.Language;
+            _obClientBadge.Text = Localizer.T(lang, folderReady ? "onboarding.step1.badge_ready" : "onboarding.step1.badge_unset");
+            _obClientBadge.Kind = folderReady ? BadgeKind.Ok : BadgeKind.Neutral;
+            if (count == 0)
+            {
+                _obAccountBadge.Text = Localizer.T(lang, "onboarding.step2.badge_none");
+                _obAccountBadge.Kind = BadgeKind.Neutral;
+            }
+            else
+            {
+                _obAccountBadge.Text = string.Format(Localizer.T(lang, "onboarding.step2.badge_some"), count);
+                _obAccountBadge.Kind = BadgeKind.Ok;
+            }
+            _obLaunchBadge.Text = Localizer.T(lang, ready ? "onboarding.step3.badge_ready" : "onboarding.step3.badge_waiting");
+            _obLaunchBadge.Kind = ready ? BadgeKind.Ok : BadgeKind.Neutral;
+            _obLaunch.Enabled = ready;
+            if (show) CenterOnboarding();
+        }
         catch { /* onboarding must never block startup */ }
+    }
+
+    private void UpdateStatusCounts(IReadOnlyList<LiveInstance>? list = null)
+    {
+        if (_lblCount == null) return;
+        var lang = _settings.Language;
+        int running = list != null
+            ? list.Count(i => i.State != InstanceState.Exited)
+            : _manager.Snapshot().Count(i => i.State != InstanceState.Exited);
+        _lblCount.Text = $"{_accounts.Count} {Localizer.T(lang, "status.accounts")} · {running} {Localizer.T(lang, "status.running")}";
+        _lblBoost.Text = $"{Localizer.T(lang, "status.boost")}: {PerformanceProfiles.Get(_settings.PerformanceProfile).Name}";
+        _lblVersion.Text = $"v{AppInfo.Version}";
     }
 
     private void ShowToolsMenu()
@@ -1018,6 +1603,7 @@ public sealed class MainForm : Form
         menu.Items.Add("Server Radar…", null, (_, _) => OpenServerRadar());
         menu.Items.Add("Macros…", null, (_, _) => OpenMacros());
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Launch manual client", null, (_, _) => _ = LaunchCoreAsync(null, null, null));
         menu.Items.Add("Export encrypted vault…", null, async (_, _) => await ExportVaultAsync());
         menu.Items.Add("Import encrypted vault…", null, async (_, _) => await ImportVaultAsync());
         menu.Items.Add(new ToolStripSeparator());
@@ -1059,6 +1645,7 @@ public sealed class MainForm : Form
             guide.ShowDialog(this);
         });
 
+        Theme.StyleMenu(menu);
         menu.Show(_btnTools, new Point(0, _btnTools.Height));
     }
 
@@ -1276,7 +1863,7 @@ public sealed class MainForm : Form
     {
         if (_settings.SavedLayout.Count == 0)
         {
-            SetStatus("No saved layout yet — arrange the windows and use \"Save current positions\".");
+            SetStatus("No saved layout yet - arrange the windows and use \"Save current positions\".");
             return;
         }
         _settings.LayoutMode = "Custom";
@@ -1288,44 +1875,69 @@ public sealed class MainForm : Form
 
     private void RefreshAccounts(Guid? selectId = null)
     {
-        if (selectId == null && _lvAccounts.SelectedItems.Count > 0)
-            selectId = (Guid)_lvAccounts.SelectedItems[0].Tag!;
+        if (selectId == null && _lvAccounts.SelectedItems.Count > 0 && _lvAccounts.SelectedItems[0].Tag is Guid sid)
+            selectId = sid;
 
         _lvAccounts.BeginUpdate();
         _lvAccounts.Items.Clear();
         foreach (var a in _accounts.OrderBy(a => a.Username, StringComparer.OrdinalIgnoreCase))
         {
             var it = new ListViewItem(a.Label) { Tag = a.Id };
-            it.SubItems.Add(a.UserId > 0 ? a.UserId.ToString() : "-");
-            it.SubItems.Add(string.IsNullOrWhiteSpace(a.Squad) ? "-" : a.Squad);
-            it.SubItems.Add(string.IsNullOrWhiteSpace(a.Tag) ? "-" : a.Tag);
-            it.SubItems.Add(string.IsNullOrWhiteSpace(a.DefaultPlaceId) ? "-" : a.DefaultPlaceId);
-            it.SubItems.Add(string.IsNullOrWhiteSpace(a.PrivateServerLink) ? "-" : "linked");
-            it.SubItems.Add(FormatStatus(a.LastStatus));
-            it.SubItems.Add(a.LastCheckedUtc.HasValue ? a.LastCheckedUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "-");
-            it.SubItems.Add(a.LastUsedUtc.HasValue ? a.LastUsedUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "-");
-            it.SubItems.Add(string.IsNullOrWhiteSpace(a.Note) ? "-" : a.Note);
-            if (!string.IsNullOrEmpty(a.LastStatus) &&
-                !string.Equals(a.LastStatus, "OK", StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(a.LastStatus, "Imported", StringComparison.OrdinalIgnoreCase))
-                it.ForeColor = Theme.Current.Error;
+            it.SubItems.Add(a.Squad ?? "");
+            it.SubItems.Add(a.Tag ?? "");
+            it.SubItems.Add(a.DefaultPlaceId ?? "");
+            it.SubItems.Add(AccountStatusText(a.LastStatus));
+            it.SubItems.Add(FormatStamp(a.LastCheckedUtc));
+            it.SubItems.Add(FormatStamp(a.LastUsedUtc));
+            it.ToolTipText = BuildAccountTooltip(a);
             _lvAccounts.Items.Add(it);
             if (selectId.HasValue && a.Id == selectId.Value) it.Selected = true;
         }
         _lvAccounts.EndUpdate();
+        FitLastColumn(_lvAccounts, 6, 120);
+
+        var lang = _settings.Language;
+        _badgeAccounts.Text = _accounts.Count.ToString();
+        _lblAccountsNote.Text = _accounts.Count == 0
+            ? Localizer.T(lang, "accounts.note_empty")
+            : Localizer.T(lang, "accounts.note");
+        UpdateStatusCounts();
+        UpdateOnboarding();
     }
 
-    private static string FormatStatus(string? status)
+    private static string FormatStamp(DateTime? utc) =>
+        utc.HasValue ? utc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "";
+
+    private string AccountStatusText(string? status)
     {
-        if (string.IsNullOrEmpty(status)) return "Not checked";
-        if (string.Equals(status, "OK", StringComparison.OrdinalIgnoreCase)) return "✓ valid";
-        if (string.Equals(status, "Imported", StringComparison.OrdinalIgnoreCase)) return "imported (unchecked)";
-        if (status.StartsWith("Invalid", StringComparison.OrdinalIgnoreCase))
-        {
-            var idx = status.IndexOf(':');
-            return "✗ " + (idx >= 0 ? status[(idx + 1)..].Trim() : status);
-        }
+        var lang = _settings.Language;
+        if (string.IsNullOrEmpty(status)) return Localizer.T(lang, "accounts.status_not_checked");
+        if (string.Equals(status, "OK", StringComparison.OrdinalIgnoreCase)) return Localizer.T(lang, "accounts.status_valid");
+        if (string.Equals(status, "Imported", StringComparison.OrdinalIgnoreCase)) return Localizer.T(lang, "accounts.status_unchecked");
+        if (status.StartsWith("Invalid", StringComparison.OrdinalIgnoreCase)) return Localizer.T(lang, "accounts.status_invalid");
         return status;
+    }
+
+    private static string RawStatusDetail(string? status)
+    {
+        if (string.IsNullOrEmpty(status)) return "";
+        var idx = status.IndexOf(':');
+        return idx >= 0 ? status[(idx + 1)..].Trim() : status;
+    }
+
+    private static string BuildAccountTooltip(Account a)
+    {
+        var lines = new List<string>();
+        if (a.UserId > 0) lines.Add("User ID: " + a.UserId);
+        if (!string.IsNullOrWhiteSpace(a.Note)) lines.Add("Note: " + a.Note);
+        var raw = a.LastStatus;
+        if (!string.IsNullOrWhiteSpace(raw) &&
+            !raw.Equals("OK", StringComparison.OrdinalIgnoreCase) &&
+            !raw.Equals("Imported", StringComparison.OrdinalIgnoreCase))
+            lines.Add(raw.StartsWith("Invalid", StringComparison.OrdinalIgnoreCase)
+                ? "Cookie: " + RawStatusDetail(raw)
+                : "Status: " + raw);
+        return lines.Count == 0 ? a.Label : string.Join("\n", lines);
     }
 
     private Account? SelectedAccount()
@@ -1370,7 +1982,7 @@ public sealed class MainForm : Form
         var acc = SelectedAccount();
         if (acc == null) { SetStatus("Select an account in the table first."); return; }
 
-        using var dlg = new AccountDialog($"Edit account — {acc.Label}", acc.Cookie, acc.DefaultPlaceId,
+        using var dlg = new AccountDialog($"Edit account - {acc.Label}", acc.Cookie, acc.DefaultPlaceId,
             acc.PrivateServerLink, acc.Username, acc.DisplayName, acc.UserId, hasSavedCookie: true,
             acc.PreferredSlot, acc.PriorityOverride, acc.GraphicsPresetOverride,
             acc.Squad, acc.Tag, acc.Note, acc.Proxy);
@@ -1918,7 +2530,7 @@ public sealed class MainForm : Form
         }
 
         RefreshLockLabel();
-        _lblCount.Text = $"Instances: {list.Count(i => i.State != InstanceState.Exited)} / {_settings.MaxSlots}";
+        UpdateStatusCounts(list);
     }
 
     private void RefreshLockLabel()
@@ -1933,53 +2545,51 @@ public sealed class MainForm : Form
         };
     }
 
+    private sealed class InstRow
+    {
+        public int Slot;
+        public InstanceState State;
+        public string Text = "";
+    }
+
     private void RebuildInstancesList(List<LiveInstance> list)
     {
-        int? selectedSlot = _lvInstances.SelectedItems.Count > 0 ? (int)_lvInstances.SelectedItems[0].Tag! : null;
-        var p = Theme.Current;
+        int? selectedSlot = _lvInstances.SelectedItems.Count > 0 && _lvInstances.SelectedItems[0].Tag is InstRow sel
+            ? sel.Slot
+            : null;
 
         _lvInstances.BeginUpdate();
         _lvInstances.Items.Clear();
         foreach (var i in list.OrderBy(i => i.Slot))
         {
-            var it = new ListViewItem(i.Slot.ToString()) { Tag = i.Slot };
+            var stateText = StateText(i.State);
+            var row = new InstRow { Slot = i.Slot, State = i.State, Text = stateText };
+            var it = new ListViewItem(i.Slot.ToString("00")) { Tag = row };
             it.SubItems.Add(i.Label);
-            it.SubItems.Add(i.PlaceId.HasValue ? i.PlaceId.Value.ToString() : "-");
+            it.SubItems.Add(i.PlaceId.HasValue ? i.PlaceId.Value.ToString() : "");
             it.SubItems.Add(i.Pid.ToString());
-            it.SubItems.Add(StateText(i.State));
-            it.SubItems.Add(i.State == InstanceState.Exited ? "-" : FormatUptime(DateTime.UtcNow - i.StartedUtc));
-            it.SubItems.Add(i.RejoinAttempts > 0 ? i.RejoinAttempts.ToString() : "-");
+            it.SubItems.Add(stateText);
+            it.SubItems.Add(i.State == InstanceState.Exited ? "" : FormatUptime(DateTime.UtcNow - i.StartedUtc));
+            it.SubItems.Add(i.RejoinAttempts.ToString());
             it.SubItems.Add(i.WindowTitle);
-            it.SubItems.Add(i.StatusNote);
-            it.ForeColor = StateColor(i.State, p);
+            var tip = new List<string>();
+            if (!string.IsNullOrWhiteSpace(i.StatusNote)) tip.Add(i.StatusNote);
+            if (!string.IsNullOrWhiteSpace(i.LastErrorLabel)) tip.Add(i.LastErrorLabel);
+            it.ToolTipText = string.Join("\n", tip);
             _lvInstances.Items.Add(it);
             if (selectedSlot.HasValue && i.Slot == selectedSlot.Value) it.Selected = true;
         }
         _lvInstances.EndUpdate();
+        FitLastColumn(_lvInstances, 7, 120);
+        _badgeInstances.Text = list.Count(i => i.State != InstanceState.Exited).ToString();
     }
 
-    private static string StateText(InstanceState s) => s switch
+    private string StateText(InstanceState s)
     {
-        InstanceState.Starting => "Starting…",
-        InstanceState.InApp => "In app",
-        InstanceState.Joining => "Joining…",
-        InstanceState.InGame => "In game",
-        InstanceState.Disconnected => "Disconnected",
-        InstanceState.Rejoining => "Rejoining…",
-        InstanceState.Exited => "Exited",
-        _ => s.ToString(),
-    };
-
-    private static Color StateColor(InstanceState s, Palette p) => s switch
-    {
-        InstanceState.InGame => p.Ok,
-        InstanceState.InApp => p.Idle,
-        InstanceState.Joining => p.Warn,
-        InstanceState.Disconnected => p.Error,
-        InstanceState.Rejoining => p.Warn,
-        InstanceState.Exited => p.Exited,
-        _ => p.Text,
-    };
+        var key = "state." + s;
+        var text = Localizer.T(_settings.Language, key);
+        return text == key ? s.ToString() : text;
+    }
 
     private static string FormatUptime(TimeSpan t)
     {
@@ -1992,7 +2602,268 @@ public sealed class MainForm : Form
     private int? SelectedSlot()
     {
         if (_lvInstances.SelectedItems.Count == 0) return null;
-        return (int)_lvInstances.SelectedItems[0].Tag!;
+        return _lvInstances.SelectedItems[0].Tag is InstRow row ? row.Slot : null;
+    }
+
+    // ------------------------------------------------------------------ table owner draw
+
+    private static void FitLastColumn(ListView lv, int lastIndex, int minWidth)
+    {
+        if (lv.Columns.Count <= lastIndex) return;
+        int w = lv.ClientSize.Width;
+        if (w <= 0) return;
+        int used = 0;
+        for (int i = 0; i < lastIndex; i++) used += lv.Columns[i].Width;
+        int target = Math.Max(minWidth, w - used - 2);
+        if (lv.Columns[lastIndex].Width != target) lv.Columns[lastIndex].Width = target;
+    }
+
+    private static void DrawListHeader(object? sender, DrawListViewColumnHeaderEventArgs e)
+    {
+        var p = Theme.Current;
+        var g = e.Graphics;
+        using (var bg = new SolidBrush(p.Alt)) g.FillRectangle(bg, e.Bounds);
+        using (var line = new Pen(p.Border))
+            g.DrawLine(line, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+        var text = (e.Header?.Text ?? "").ToUpperInvariant();
+        var rect = new Rectangle(e.Bounds.X + 8, e.Bounds.Y,
+            Math.Max(1, e.Bounds.Width - 12), Math.Max(1, e.Bounds.Height - 1));
+        TextRenderer.DrawText(g, text, Theme.Mono(7.25f, semibold: true), rect, p.Muted,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix |
+            TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+    }
+
+    private static void DrawListRow(object? sender, DrawListViewItemEventArgs e)
+    {
+        var p = Theme.Current;
+        var g = e.Graphics;
+        bool selected = (e.State & ListViewItemStates.Selected) != 0;
+        var bg = selected ? Theme.Blend(p.Surface, p.Accent, 0.11) : p.Surface;
+        using (var b = new SolidBrush(bg)) g.FillRectangle(b, e.Bounds);
+        if (selected)
+        {
+            using var acc = new SolidBrush(p.Accent);
+            g.FillRectangle(acc, e.Bounds.Left, e.Bounds.Top, 2, e.Bounds.Height);
+        }
+        using (var line = new Pen(Theme.Blend(p.Surface, p.Border, 0.55)))
+            g.DrawLine(line, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+        e.DrawDefault = false;
+    }
+
+    private void DrawAccountSubItem(object? sender, DrawListViewSubItemEventArgs e)
+    {
+        var p = Theme.Current;
+        var g = e.Graphics;
+        var bounds = e.Bounds;
+        int col = e.ColumnIndex;
+        if (col == 0)
+        {
+            var acc = FindAccount(e.Item?.Tag);
+            var label = acc?.Label ?? e.SubItem?.Text ?? "";
+            var sub = BuildAccountSubline(acc);
+            DrawAvatar(g, new Rectangle(bounds.X + 8, bounds.Y + (bounds.Height - 26) / 2, 26, 26), label, p, 9f);
+            int tx = bounds.X + 8 + 26 + 9;
+            int tw = Math.Max(10, bounds.Right - tx - 8);
+            TextRenderer.DrawText(g, label, Theme.UI(9.25f, semibold: true),
+                new Rectangle(tx, bounds.Y + 5, tw, 18), p.Text,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix |
+                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+            if (!string.IsNullOrEmpty(sub))
+                TextRenderer.DrawText(g, sub, Theme.UI(8f),
+                    new Rectangle(tx, bounds.Y + 22, tw, 16), p.Muted,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        }
+        else if (col == 1 || col == 2)
+        {
+            DrawTagChipOrMuted(g, bounds, e.SubItem?.Text, Localizer.T(_settings.Language, "header.client_unset"), p);
+        }
+        else if (col == 3)
+        {
+            DrawCellText(g, bounds, e.SubItem?.Text, Theme.Mono(8.25f), p.Text, 8);
+        }
+        else if (col == 4)
+        {
+            var info = AccountStatusInfo(FindAccount(e.Item?.Tag));
+            DrawBadge(g, bounds, info.Text, info.Kind, p);
+        }
+        else
+        {
+            DrawCellText(g, bounds, e.SubItem?.Text, Theme.UI(8.5f), p.Muted, 8);
+        }
+    }
+
+    private void DrawInstanceSubItem(object? sender, DrawListViewSubItemEventArgs e)
+    {
+        var p = Theme.Current;
+        var g = e.Graphics;
+        var bounds = e.Bounds;
+        var row = e.Item?.Tag as InstRow;
+        switch (e.ColumnIndex)
+        {
+            case 0:
+                DrawCellText(g, bounds, e.SubItem?.Text, Theme.Mono(8.25f), p.Secondary, 8);
+                break;
+            case 1:
+                var label = e.SubItem?.Text ?? "";
+                DrawAvatar(g, new Rectangle(bounds.X + 8, bounds.Y + (bounds.Height - 22) / 2, 22, 22), label, p, 8f);
+                int tx = bounds.X + 8 + 22 + 8;
+                TextRenderer.DrawText(g, label, Theme.UI(9f, semibold: true),
+                    new Rectangle(tx, bounds.Y, Math.Max(10, bounds.Right - tx - 8), bounds.Height), p.Text,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                break;
+            case 2:
+                DrawCellText(g, bounds, e.SubItem?.Text, Theme.Mono(8.25f), p.Secondary, 8);
+                break;
+            case 3:
+                DrawCellText(g, bounds, e.SubItem?.Text, Theme.Mono(8f), p.Muted, 8);
+                break;
+            case 4:
+                DrawBadge(g, bounds, row?.Text ?? e.SubItem?.Text ?? "", StateBadgeKind(row?.State ?? InstanceState.Exited), p);
+                break;
+            case 5:
+                DrawCellText(g, bounds, e.SubItem?.Text, Theme.Mono(8f), p.Secondary, 8);
+                break;
+            case 6:
+                DrawCellText(g, bounds, e.SubItem?.Text, Theme.Mono(8f), p.Muted, 8);
+                break;
+            default:
+                DrawCellText(g, bounds, e.SubItem?.Text, Theme.UI(8.5f), p.Muted, 8);
+                break;
+        }
+    }
+
+    private Account? FindAccount(object? tag) =>
+        tag is Guid id ? _accounts.FirstOrDefault(a => a.Id == id) : null;
+
+    private static string BuildAccountSubline(Account? a)
+    {
+        if (a == null) return "";
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(a.Username)) parts.Add("@" + a.Username);
+        if (a.UserId > 0) parts.Add("ID " + a.UserId);
+        return string.Join(" · ", parts);
+    }
+
+    private (string Text, BadgeKind Kind) AccountStatusInfo(Account? a)
+    {
+        var raw = a?.LastStatus;
+        var lang = _settings.Language;
+        if (string.IsNullOrEmpty(raw)) return (Localizer.T(lang, "accounts.status_not_checked"), BadgeKind.Neutral);
+        if (string.Equals(raw, "OK", StringComparison.OrdinalIgnoreCase)) return (Localizer.T(lang, "accounts.status_valid"), BadgeKind.Ok);
+        if (string.Equals(raw, "Imported", StringComparison.OrdinalIgnoreCase)) return (Localizer.T(lang, "accounts.status_unchecked"), BadgeKind.Warn);
+        if (raw.StartsWith("Invalid", StringComparison.OrdinalIgnoreCase)) return (Localizer.T(lang, "accounts.status_invalid"), BadgeKind.Error);
+        return (raw, BadgeKind.Neutral);
+    }
+
+    private static BadgeKind StateBadgeKind(InstanceState s) => s switch
+    {
+        InstanceState.InGame => BadgeKind.Ok,
+        InstanceState.InApp => BadgeKind.Accent,
+        InstanceState.Starting or InstanceState.Joining or InstanceState.Rejoining => BadgeKind.Warn,
+        InstanceState.Disconnected => BadgeKind.Error,
+        _ => BadgeKind.Neutral,
+    };
+
+    private static void DrawAvatar(Graphics g, Rectangle box, string? label, Palette p, float fontSize)
+    {
+        var letter = "?";
+        foreach (var c in (label ?? "").Trim())
+        {
+            if (char.IsLetterOrDigit(c)) { letter = char.ToUpperInvariant(c).ToString(); break; }
+        }
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var rect = new RectangleF(box.X + 0.5f, box.Y + 0.5f, box.Width - 1f, box.Height - 1f);
+        using (var fill = new SolidBrush(Theme.Blend(p.Surface, p.Accent, 0.16)))
+        using (var pen = new Pen(Theme.Blend(p.Surface, p.Accent, 0.45), 1f))
+        {
+            g.FillEllipse(fill, rect);
+            g.DrawEllipse(pen, rect);
+        }
+        TextRenderer.DrawText(g, letter, Theme.Mono(fontSize, semibold: true), box, p.Accent,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        g.SmoothingMode = SmoothingMode.Default;
+    }
+
+    private static void DrawBadge(Graphics g, Rectangle cell, string? text, BadgeKind kind, Palette p)
+    {
+        var label = text ?? "";
+        var font = Theme.Mono(7.5f, semibold: true);
+        var flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+        int tw = TextRenderer.MeasureText(label, font, new Size(int.MaxValue, int.MaxValue), flags).Width;
+        int w = Math.Max(22, Math.Min(Math.Max(24, cell.Width - 12), tw + 14));
+        const int h = 21;
+        int x = cell.X + 8, y = cell.Y + Math.Max(0, (cell.Height - h) / 2);
+        var rect = new Rectangle(x, y, w, h);
+        var accent = kind switch
+        {
+            BadgeKind.Ok => p.Ok,
+            BadgeKind.Warn => p.Warn,
+            BadgeKind.Error => p.Error,
+            BadgeKind.Accent => p.Accent,
+            _ => p.BorderStrong,
+        };
+        var fg = kind switch
+        {
+            BadgeKind.Ok => p.Ok,
+            BadgeKind.Warn => p.Warn,
+            BadgeKind.Error => p.Error,
+            BadgeKind.Accent => p.Accent,
+            _ => p.Secondary,
+        };
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var path = Ui.RoundRect(new RectangleF(rect.X + 0.5f, rect.Y + 0.5f, rect.Width - 1f, rect.Height - 1f), 3f))
+        using (var fill = new SolidBrush(kind == BadgeKind.Neutral ? p.Ink : Theme.Blend(p.Ink, accent, 0.10)))
+        using (var pen = new Pen(kind == BadgeKind.Neutral ? p.Border : Theme.Blend(p.Ink, accent, 0.55), 1f))
+        {
+            g.FillPath(fill, path);
+            g.DrawPath(pen, path);
+        }
+        TextRenderer.DrawText(g, label, font, rect, fg,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix |
+            TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        g.SmoothingMode = SmoothingMode.Default;
+    }
+
+    private static void DrawTagChipOrMuted(Graphics g, Rectangle cell, string? text, string emptyText, Palette p)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            DrawCellText(g, cell, emptyText, Theme.UI(8.5f), p.Muted, 8);
+            return;
+        }
+        var font = Theme.Mono(7.5f, semibold: true);
+        int tw = TextRenderer.MeasureText(text, font, new Size(int.MaxValue, int.MaxValue),
+            TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+        const int h = 21;
+        int w = Math.Max(24, Math.Min(Math.Max(24, cell.Width - 12), tw + 14));
+        var rect = new Rectangle(cell.X + 8, cell.Y + Math.Max(0, (cell.Height - h) / 2), w, h);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var path = Ui.RoundRect(new RectangleF(rect.X + 0.5f, rect.Y + 0.5f, rect.Width - 1f, rect.Height - 1f), 3f))
+        using (var fill = new SolidBrush(p.Ink))
+        using (var pen = new Pen(p.Border, 1f))
+        {
+            g.FillPath(fill, path);
+            g.DrawPath(pen, path);
+        }
+        TextRenderer.DrawText(g, text, font, rect, p.Secondary,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix |
+            TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        g.SmoothingMode = SmoothingMode.Default;
+    }
+
+    private static void DrawCellText(Graphics g, Rectangle cell, string? text, Font font, Color color, int padLeft)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            text = "-";
+            color = Theme.Current.Muted;
+        }
+        var rect = new Rectangle(cell.X + padLeft, cell.Y, Math.Max(1, cell.Width - padLeft - 8), cell.Height);
+        TextRenderer.DrawText(g, text, font, rect, color,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix |
+            TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
     }
 
     private IntPtr HwndForSlot(int slot) =>
@@ -2024,7 +2895,7 @@ public sealed class MainForm : Form
         _manager.KillAll();
         SetStatus(InstanceManager.LastKillError.Length > 0
             ? "Kill errors: " + InstanceManager.LastKillError
-            : "Kill requested — " + InstanceManager.LastKillDetail);
+            : "Kill requested - " + InstanceManager.LastKillDetail);
     }
 
     private void RejoinSelectedInstance()
