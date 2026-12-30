@@ -4,7 +4,7 @@ All notable changes to GLua Multi are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (`0.x.y` during development, `1.0.0` for the first stable public release).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-30
 
 ### Added
 - **UI redesign (GLua warm ink/gold):** new design system with embedded Archivo, JetBrains Mono and
